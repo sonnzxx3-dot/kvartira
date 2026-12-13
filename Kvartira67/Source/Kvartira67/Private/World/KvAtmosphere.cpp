@@ -82,6 +82,8 @@ void AKvAtmosphere::BeginPlay()
 	S.SceneFringeIntensity = 1.6f;
 
 	S.bOverride_ColorSaturation = true;
+	// Тип поля — FVector4 (по документации API 5.8), не FVector4f.
+	// Не «исправлять» на FVector4f: это даст несовпадение типов.
 	S.ColorSaturation = FVector4(0.90f, 0.90f, 0.90f, 1.f);
 	S.bOverride_WhiteTemp = true;
 	S.WhiteTemp = 5800.f;
