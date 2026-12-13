@@ -47,6 +47,9 @@ void UKvStorySubsystem::ResetStory()
 		W->GetTimerManager().ClearTimer(KnockTimerB);
 		W->GetTimerManager().ClearTimer(ClockJitterTimer);
 		W->GetTimerManager().ClearTimer(FinalTimer);
+		// WakeTimer тоже надо гасить: иначе после рестарта «просыпание» может
+		// прилететь дважды — от старого таймера и от нового StartStory.
+		W->GetTimerManager().ClearTimer(WakeTimer);
 	}
 
 	Tasks.Reset();
@@ -69,6 +72,7 @@ void UKvStorySubsystem::ResetStory()
 	bWokeUp = bSawClock = bKnocked = bLookedThroughPeephole = false;
 	bNoteRead = bLightsOff = bBedroomDoorClosed = bRitualDone = false;
 	MirrorLookAccum = 0.f;
+	ClockTickAccum = 0.f;
 	Fear = 0.f;
 	bStoryStarted = false;
 	HudPrompt = FText::GetEmpty();
@@ -451,7 +455,19 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 
 	if (StoryTag == TEXT("switch"))
 	{
-		if (bLightsOff) DoLightsOn(); else DoLightsOff();
+		// Замок сюжета: ритуал возможен ТОЛЬКО в темноте (см. TickRitual).
+		// Если выключатель просто переключался туда-обратно, игрок случайно
+		// включал свет и застревал: сюжет уже прошёл выключатель, а вернуться
+		// к темноте и не догадаться. Поэтому после первого выключения выключатель
+		// больше не включает свет — только напоминает, что делать дальше.
+		if (bLightsOff)
+		{
+			ShowSubtitle(FText::FromString(TEXT("Щелчок сухой и мёртвый. Свет не вернётся. Смотри в зеркало.")), 4.0f);
+		}
+		else
+		{
+			DoLightsOff();
+		}
 		CompleteTask(TEXT("lights"));
 		return;
 	}
@@ -783,7 +799,17 @@ void UKvStorySubsystem::ChooseEndingAndFinish()
 {
 	SetCurrentChapter(EKvChapter::Finale);
 	const bool bClosedDoor = bBedroomDoorClosed;
-	const float FearValue = Fear;
+
+	// ВАЖНО: Fear у сюжета обновляется только в TickStory, а ритуал вызывает
+	// этот код внутри того же кадра — читаем страх из подсистемы напрямую.
+	// Иначе TriggerRitual ставит 1.0, а мы видим старое значение, и концовка
+	// Vera (закрытая дверь + страх > 0.9) недостижима в принципе.
+	float FearValue = Fear;
+	if (UKvHorrorSubsystem* HS = GetWorld() ? GetWorld()->GetSubsystem<UKvHorrorSubsystem>() : nullptr)
+	{
+		FearValue = HS->GetFear();
+	}
+	Fear = FearValue;
 
 	if (bClosedDoor && FearValue > 0.9f) Ending = EKvEnding::Vera;
 	else if (bClosedDoor) Ending = EKvEnding::Loop;
