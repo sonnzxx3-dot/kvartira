@@ -96,22 +96,12 @@ void AKvCharacter::MoveForward(float Value)
 {
 	if (bFrozen || FMath::IsNearlyZero(Value)) return;
 	AddMovementInput(GetActorForwardVector(), Value);
-
-	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
-	{
-		HS->RegisterFootstep(FMath::Abs(Value) * (bSprinting ? 1.4f : 1.0f));
-	}
 }
 
 void AKvCharacter::MoveRight(float Value)
 {
 	if (bFrozen || FMath::IsNearlyZero(Value)) return;
 	AddMovementInput(GetActorRightVector(), Value);
-
-	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
-	{
-		HS->RegisterFootstep(FMath::Abs(Value) * (bSprinting ? 1.4f : 1.0f));
-	}
 }
 
 void AKvCharacter::LookYaw(float Value)
@@ -273,6 +263,29 @@ void AKvCharacter::Tick(float DeltaSeconds)
 	if (bInPeepholeView) return;
 
 	UpdateCameraMotion(DeltaSeconds);
+	UpdateFootsteps(DeltaSeconds);
+}
+
+void AKvCharacter::UpdateFootsteps(float DeltaSeconds)
+{
+	// Шаг считается ОТ РЕАЛЬНОЙ СКОРОСТИ, один раз за кадр.
+	//
+	// Раньше RegisterFootstep звали из MoveForward и из MoveRight, а при
+	// движении по диагонали срабатывают оба — бюджет шага тратился вдвое
+	// быстрее, и герой «топал» при каждом перекосе стика, даже не двигаясь
+	// вперёд. Теперь источник один и он физически честный.
+	if (bFrozen || bInPeepholeView) return;
+
+	const float Speed = GetVelocity().Size2D();
+	if (Speed < 8.f) return;                  // стоим или дёргаемся на месте
+
+	UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>();
+	if (!HS) return;
+
+	// Именно Speed/WalkSpeed, а не 1.0: спринт в 300 против 160 в ходьбе
+	// даёт вдвое больший расход бюджета, то есть вдвое частый шаг.
+	const float Norm = FMath::Clamp(Speed / FMath::Max(WalkSpeed, 1.f), 0.f, 2.f);
+	HS->RegisterFootstep(Norm * DeltaSeconds);
 }
 
 void AKvCharacter::UpdateCameraMotion(float DeltaSeconds)
