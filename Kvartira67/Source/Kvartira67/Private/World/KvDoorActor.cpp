@@ -32,7 +32,7 @@ void AKvDoorActor::BeginPlay()
 	TargetRotation = bOpen ? ClosedRotation + FRotator(0.f, OpenAngle, 0.f) : ClosedRotation;
 	Hinge->SetRelativeRotation(TargetRotation);
 
-	GetWorldTimerManager().SetTimer(TickHandle, this, &AKvDoorActor::TickDoor, 1.f / 60.f, true);
+	GetWorld()->GetTimerManager().SetTimer(TickHandle, this, &AKvDoorActor::TickDoor, 1.f / 60.f, true);
 	PromptText = bOpen ? ClosePrompt : OpenPrompt;
 }
 

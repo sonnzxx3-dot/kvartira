@@ -10,6 +10,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
 #include "InputActionValue.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
@@ -65,7 +66,7 @@ void AKvCharacter::BeginPlay()
 		SetFrozen(false);
 		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>()) HS->UnfreezeBreathing();
 	});
-	GetWorldTimerManager().SetTimer(H, WakeDelegate, 1.0f, false);
+	GetWorld()->GetTimerManager().SetTimer(H, WakeDelegate, 1.0f, false);
 
 	// Контекст управления нужен до первой привязки, а привязка идёт раньше BeginPlay.
 	// Поэтому грузим здесь и ещё раз — лениво — из SetupPlayerInputComponent.

@@ -42,7 +42,7 @@ public:
 	static void ResetCache();
 
 	/** Процедурная текстура: base-цвет, тёмный и светлый оттенок мотива. */
-	static UTexture2D* MakeTexture(int32 Size, const FColor& Base, const FColor& Dark, const FColor& Light, int32 Kind, int32 Seed);
+	static UTexture2D* MakeTexture(int32 TexSize, const FColor& Base, const FColor& Dark, const FColor& Light, int32 Kind, int32 Seed);
 
 protected:
 	static UMaterialInterface* TryLoadContentMaterial(EKvPalette Palette);

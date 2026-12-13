@@ -53,7 +53,7 @@ void AKvCreature::BeginPlay()
 		Story->Creature = this;
 	}
 
-	GetWorldTimerManager().SetTimer(PresenceTimer, this, &AKvCreature::TickPresence, 1.f / 30.f, true);
+	GetWorld()->GetTimerManager().SetTimer(PresenceTimer, this, &AKvCreature::TickPresence, 1.f / 30.f, true);
 }
 
 void AKvCreature::BuildSilhouette()
@@ -73,14 +73,16 @@ void AKvCreature::BuildSilhouette()
 		Dark->SetVectorParameterValue(FName("BaseColor"), FLinearColor(0.030f, 0.028f, 0.026f));
 	}
 
-	auto Part = [&](const TCHAR* Name, UStaticMesh* Mesh, const FVector& Loc, const FVector& Size) -> UStaticMeshComponent*
+	// Имя параметра НЕ Mesh: в ACharacter есть член Mesh (USkeletalMeshComponent*),
+	// и затенение его в лямбде в UE 5.8 = ошибка компиляции.
+	auto Part = [&](const TCHAR* PartName, UStaticMesh* UseMesh, const FVector& Loc, const FVector& ScaleUu) -> UStaticMeshComponent*
 	{
-		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, Name);
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, PartName);
 		C->SetupAttachment(FigureRoot);
 		C->RegisterComponent();
-		C->SetStaticMesh(Mesh ? Mesh : Cube);
+		C->SetStaticMesh(UseMesh ? UseMesh : Cube);
 		C->SetRelativeLocation(Loc);
-		C->SetRelativeScale3D(Size);
+		C->SetRelativeScale3D(ScaleUu);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetCastShadow(true);
 		if (Dark) C->SetMaterial(0, Dark);
@@ -89,9 +91,9 @@ void AKvCreature::BuildSilhouette()
 
 	// Силуэт в САНТИМЕТРАХ. Кубик движка — 100 uu, значит масштаб 0.14 даёт 14 см.
 	// Фигура ~2.1 м: вытянутый торс, узкие плечи, кисти ниже колен.
-	auto PartCm = [&](const TCHAR* Name, UStaticMesh* Mesh, const FVector& LocCm, const FVector& SizeCm) -> UStaticMeshComponent*
+	auto PartCm = [&](const TCHAR* PartName, UStaticMesh* UseMesh, const FVector& LocCm, const FVector& SizeCm) -> UStaticMeshComponent*
 	{
-		return Part(Name, Mesh, LocCm, SizeCm / 100.f);
+		return Part(PartName, UseMesh, LocCm, SizeCm / 100.f);
 	};
 
 	PartCm(TEXT("LegL"), Cube, FVector(-13.f, 0.f, 45.f),  FVector(14.f, 16.f, 90.f));

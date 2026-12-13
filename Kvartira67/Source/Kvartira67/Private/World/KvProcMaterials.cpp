@@ -2,6 +2,7 @@
 #include "Kvartira67.h"
 
 #include "Engine/Texture2D.h"
+#include "Serialization/BulkData.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/UObjectGlobals.h"
@@ -60,17 +61,17 @@ UTexture2D* UKvProcMaterials::MakeSolid(const FColor& C)
 	return Tex;
 }
 
-UTexture2D* UKvProcMaterials::MakeTexture(int32 Size, const FColor& Base, const FColor& Dark, const FColor& Light, int32 Kind, int32 Seed)
+UTexture2D* UKvProcMaterials::MakeTexture(int32 TexSize, const FColor& Base, const FColor& Dark, const FColor& Light, int32 Kind, int32 Seed)
 {
 	TArray<FColor> Data;
-	Data.SetNumUninitialized(Size * Size);
+	Data.SetNumUninitialized(TexSize * TexSize);
 
-	for (int32 Y = 0; Y < Size; ++Y)
+	for (int32 Y = 0; Y < TexSize; ++Y)
 	{
-		for (int32 X = 0; X < Size; ++X)
+		for (int32 X = 0; X < TexSize; ++X)
 		{
-			const float U = static_cast<float>(X) / Size;
-			const float V = static_cast<float>(Y) / Size;
+			const float U = static_cast<float>(X) / TexSize;
+			const float V = static_cast<float>(Y) / TexSize;
 			FColor C = Base;
 
 			// крупный «замыл» и мелкая крупа — общая основа для всех поверхностей
@@ -94,11 +95,11 @@ UTexture2D* UKvProcMaterials::MakeTexture(int32 Size, const FColor& Base, const 
 			}
 			case 1: // паркет: длинные планки со сдвигом
 			{
-				const int32 PlankH = Size / 10;
-				const int32 PlankW = Size / 2;
+				const int32 PlankH = TexSize / 10;
+				const int32 PlankW = TexSize / 2;
 				const int32 Row = Y / PlankH;
 				const int32 Shift = (Row % 2) * (PlankW / 2);
-				const int32 PX = (X + Shift) % Size;
+				const int32 PX = (X + Shift) % TexSize;
 				const int32 Plank = (Row * 7 + PX / PlankW) % 3;
 				const float Grain = Noise2D(U * 60.f, V * 8.f + Row, Seed + Plank);
 				C = Blend(C, Plank == 0 ? Dark : (Plank == 1 ? Base : Light), 0.30f + Grain * 0.25f);
@@ -130,11 +131,11 @@ UTexture2D* UKvProcMaterials::MakeTexture(int32 Size, const FColor& Base, const 
 			}
 
 			C.A = 255;
-			Data[Y * Size + X] = C;
+			Data[Y * TexSize + X] = C;
 		}
 	}
 
-	UTexture2D* Tex = UTexture2D::CreateTransient(Size, Size, PF_B8G8R8A8);
+	UTexture2D* Tex = UTexture2D::CreateTransient(TexSize, TexSize, PF_B8G8R8A8);
 	if (!Tex) return nullptr;
 
 	Tex->SRGB = true;
@@ -144,7 +145,7 @@ UTexture2D* UKvProcMaterials::MakeTexture(int32 Size, const FColor& Base, const 
 
 	FTexture2DMipMap& Mip = Tex->GetPlatformData()->Mips[0];
 	void* Dest = Mip.BulkData.Lock(LOCK_READ_WRITE);
-	FMemory::Memcpy(Dest, Data.GetData(), Size * Size * sizeof(FColor));
+	FMemory::Memcpy(Dest, Data.GetData(), TexSize * TexSize * sizeof(FColor));
 	Mip.BulkData.Unlock();
 	Tex->UpdateResource();
 

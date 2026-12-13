@@ -5,6 +5,7 @@
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 
 void UKvHorrorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
