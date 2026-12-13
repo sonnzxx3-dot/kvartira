@@ -36,6 +36,11 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	case 2: Duration = 0.14f; break;  // шаг
 	case 3: Duration = 1.60f; break;  // стингер
 	case 4: Duration = 0.09f; break;  // тиканье
+	case 5: Duration = 0.85f; break;  // шёпот
+	case 6: Duration = 1.35f; break;  // детский гул
+	case 7: Duration = 1.10f; break;  // дыхание
+	case 8: Duration = 1.20f; break;  // луп сердцебиения
+	case 9: Duration = 4.00f; break;  // луп дыхания
 	default: break;
 	}
 
@@ -98,6 +103,59 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 						+ Rnd.FRandRange(-1.f, 1.f) * 0.4f) * Env;
 			}
 			break;
+
+		case 5: // шёпот: полосовой шум с медленной пульсацией, почти без тона
+			{
+				const float Env = FMath::Sin(PI * U);
+				const float Pulse = 0.55f + 0.45f * FMath::Sin(2.f * PI * 6.3f * T);
+				const float Tone = FMath::Sin(2.f * PI * 310.f * T) * 0.25f;
+				Sample = (Rnd.FRandRange(-1.f, 1.f) * 0.75f + Tone) * Pulse * Env;
+			}
+			break;
+
+		case 6: // детский гул: тихая минорная мелодия «себе под нос»
+			{
+				const int32 Step = FMath::Clamp((int32)(T / 0.45f), 0, 2);
+				const float Base = (Step == 0) ? 220.f : ((Step == 1) ? 261.6f : 246.9f);
+				const float Vib = 1.f + 0.012f * FMath::Sin(2.f * PI * 5.1f * T);
+				const float Env = FMath::Sin(PI * U);
+				Sample = (FMath::Sin(2.f * PI * Base * Vib * T) * 0.7f
+						+ FMath::Sin(2.f * PI * Base * 2.f * Vib * T) * 0.2f) * Env;
+			}
+			break;
+
+		case 7: // дыхание: шум, нарастающий и опадающий, как вдох-выдох
+			{
+				const float Env = FMath::Sin(PI * U);
+				Sample = Rnd.FRandRange(-1.f, 1.f) * Env * 0.5f
+					+ FMath::Sin(2.f * PI * 120.f * T) * Env * 0.12f;
+			}
+			break;
+
+		case 8: // ЛУП сердцебиения: два удара («тук-тук») и тишина до конца такта
+			{
+				// 0.00 с — систола, 0.22 с — второй тон, дальше пауза
+				auto Thump = [](float LocalT, float Freq, float Decay)
+				{
+					if (LocalT < 0.f) return 0.f;
+					return FMath::Sin(2.f * PI * Freq * LocalT) * FMath::Exp(-LocalT * Decay);
+				};
+				Sample = Thump(T, 52.f, 11.f) * 1.0f
+					+ Thump(T - 0.22f, 44.f, 13.f) * 0.72f;
+				Sample *= 0.85f;
+			}
+			break;
+
+		case 9: // ЛУП дыхания: вдох 0–2 с, выдох 2–4 с, стык бесшовный
+			{
+				const float In = FMath::Sin(PI * FMath::Clamp(T / 2.f, 0.f, 1.f));
+				const float Out = FMath::Sin(PI * FMath::Clamp((T - 2.f) / 2.f, 0.f, 1.f));
+				const float Env = FMath::Max(In, Out);
+				// на вдохе шум «выше», на выдохе «ниже» — так слышно направление
+				const float Tone = FMath::Sin(2.f * PI * (In > Out ? 190.f : 135.f) * T);
+				Sample = (Rnd.FRandRange(-1.f, 1.f) * 0.7f + Tone * 0.12f) * Env * 0.6f;
+			}
+			break;
 		}
 
 		PCM[i] = static_cast<int16>(FMath::Clamp(Sample, -1.f, 1.f) * 32760.f);
@@ -111,7 +169,7 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	Wave->NumChannels = 1;
 	Wave->Duration = Duration;
 	Wave->SoundGroup = SOUNDGROUP_Default;
-	Wave->bLooping = false;
+	Wave->bLooping = (Kind == 8 || Kind == 9);   // сердцебиение и дыхание — лупы
 
 	// Копируем буфер в RawPCMData: движок сам создаст сэмпл при первом проигрывании.
 	Wave->RawPCMDataSize = PCM.Num() * sizeof(int16);
@@ -178,7 +236,9 @@ void UKvHorrorSubsystem::RegisterFootstep(float Strength)
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC) return;
 
-	USoundBase* Cue = FMath::FRand() < 0.5f ? FootstepParquet : FootstepStone;
+	// Ассет от Blueprint-а, иначе процедурный шаг: раньше здесь стоял nullptr
+	// и функция молча выходила — в игре не было слышно ни одного шага.
+	USoundBase* Cue = (FootstepParquet || FootstepStone) ? GetFootstepSound() : MakeProceduralSound(2);
 	if (!Cue) return;
 
 	// шаги — не громкие: они должны пугать тишиной, а не громкостью
@@ -257,8 +317,10 @@ void UKvHorrorSubsystem::PlayStinger()
 
 void UKvHorrorSubsystem::PlayWhisper(float Intensity)
 {
-	if (!WhisperCue || !GetWorld()) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), WhisperCue, 0.35f * Intensity, FMath::FRandRange(0.9f, 1.1f));
+	if (!GetWorld()) return;
+	USoundBase* Cue = WhisperCue ? WhisperCue : MakeProceduralSound(5);
+	if (!Cue) return;
+	UGameplayStatics::PlaySound2D(GetWorld(), Cue, 0.35f * Intensity, FMath::FRandRange(0.9f, 1.1f));
 }
 
 void UKvHorrorSubsystem::PlayClockTick()
@@ -271,29 +333,38 @@ void UKvHorrorSubsystem::PlayClockTick()
 void UKvHorrorSubsystem::PlayBreath()
 {
 	if (!GetWorld()) return;
-	if (BreathCue) UGameplayStatics::PlaySound2D(GetWorld(), BreathCue, 0.25f);
+	USoundBase* Cue = BreathCue ? BreathCue : MakeProceduralSound(7);
+	if (!Cue) return;
+	UGameplayStatics::PlaySound2D(GetWorld(), Cue, 0.25f, FMath::FRandRange(0.95f, 1.05f));
 }
 
 void UKvHorrorSubsystem::PlayChildHum()
 {
-	if (!ChildHumCue || !GetWorld()) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), ChildHumCue, 0.30f, 0.98f);
+	// ключевой стингер сюжета: страх растёт даже если ассет не подставлен
 	SetFear(FMath::Min(1.f, Fear + 0.25f));
+	if (!GetWorld()) return;
+	USoundBase* Cue = ChildHumCue ? ChildHumCue : MakeProceduralSound(6);
+	if (!Cue) return;
+	UGameplayStatics::PlaySound2D(GetWorld(), Cue, 0.30f, 0.98f);
 }
 
 void UKvHorrorSubsystem::PlayPeepholeOn()
 {
-	if (!PeepholeCue || !GetWorld()) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), PeepholeCue, 0.5f);
+	if (!GetWorld()) return;
+	USoundBase* Cue = PeepholeCue ? PeepholeCue : GetCreakSound();
+	if (!Cue) return;
+	UGameplayStatics::PlaySound2D(GetWorld(), Cue, 0.5f);
 }
 
 void UKvHorrorSubsystem::UnfreezeBreathing()
 {
 	bBreathFrozen = false;
-	if (!BreathLoop || !GetWorld()) return;
+	if (!GetWorld()) return;
+	USoundBase* Loop = BreathLoop ? BreathLoop : MakeProceduralSound(9);
+	if (!Loop) return;
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || !PC->GetPawn()) return;
-	BreathComp = UGameplayStatics::CreateSound2D(GetWorld(), BreathLoop, 0.18f, 1.f, 0.f, nullptr, false, false);
+	BreathComp = UGameplayStatics::CreateSound2D(GetWorld(), Loop, 0.18f, 1.f, 0.f, nullptr, false, false);
 	if (BreathComp) BreathComp->Play();
 }
 
@@ -301,14 +372,16 @@ void UKvHorrorSubsystem::UpdateMix()
 {
 	if (bMuted) return;
 
-	// Нет ни одного аудиоассета (срез без Content/Audio) — микшер не нужен вовсе.
-	if (!HeartbeatLoop && !BreathLoop && !HeartComp && !BreathComp) return;
-
-	// сердцебиение стартует само, как только страх поднимается выше порога
-	if (!HeartComp && HeartbeatLoop && Fear > 0.08f && GetWorld())
+	// сердцебиение стартует само, как только страх поднимается выше порога;
+	// ассета может не быть — тогда играем синтезированный луп
+	if (!HeartComp && Fear > 0.08f && GetWorld())
 	{
-		HeartComp = UGameplayStatics::CreateSound2D(GetWorld(), HeartbeatLoop, 0.f, 1.f, 0.f, nullptr, false, false);
-		if (HeartComp) HeartComp->Play();
+		USoundBase* Loop = HeartbeatLoop ? HeartbeatLoop : MakeProceduralSound(8);
+		if (Loop)
+		{
+			HeartComp = UGameplayStatics::CreateSound2D(GetWorld(), Loop, 0.f, 1.f, 0.f, nullptr, false, false);
+			if (HeartComp) HeartComp->Play();
+		}
 	}
 	if (HeartComp)
 	{
