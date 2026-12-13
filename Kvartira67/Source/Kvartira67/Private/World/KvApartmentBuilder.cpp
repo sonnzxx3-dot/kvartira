@@ -439,6 +439,27 @@ void AKvApartmentBuilder::BuildApartment()
 		Box(TEXT("BathSink"),    FVector(-2.25f, 7.2f, 0.42f), FVector(0.55f, 0.45f, 0.84f), Soft);
 		Box(TEXT("Toilet"),      FVector(-0.45f, 6.6f, 0.22f), FVector(0.42f, 0.55f, 0.44f), Soft);
 
+		// Ванная была почти пустой: ванна, раковина, унитаз — и всё. Добавляем
+		// то, обо что спотыкается взгляд в реальной ванной.
+		Box(TEXT("BathMirror"),    FVector(-2.48f, 7.20f, 1.45f), FVector(0.04f, 0.45f, 0.55f), Soft);
+		Box(TEXT("BathTowelRail"), FVector(-2.46f, 8.30f, 1.35f), FVector(0.04f, 0.62f, 0.05f), Wood);
+		Box(TEXT("BathTowel"),     FVector(-2.44f, 8.45f, 1.10f), FVector(0.03f, 0.34f, 0.46f), Fabric);
+		Box(TEXT("BathShelf"),     FVector(-2.30f, 9.20f, 1.60f), FVector(0.28f, 0.60f, 0.04f), Wood);
+		Box(TEXT("BathBottle_1"),  FVector(-2.30f, 9.05f, 1.72f), FVector(0.07f, 0.07f, 0.20f), Soft);
+		Box(TEXT("BathBottle_2"),  FVector(-2.30f, 9.28f, 1.70f), FVector(0.06f, 0.06f, 0.16f), Soft);
+		Box(TEXT("BathRug"),       FVector(-1.30f, 7.60f, 0.008f), FVector(0.90f, 0.55f, 0.016f), Fabric);
+
+		// --- кладовая: раньше тут не было НИ ОДНОГО объекта, просто пустая комната
+		Box(TEXT("StorageShelf_1"), FVector(-2.05f, 9.85f, 0.90f), FVector(0.85f, 0.55f, 1.80f), Wood);
+		Box(TEXT("StorageShelf_2"), FVector(-2.05f, 11.60f, 0.90f), FVector(0.85f, 0.55f, 1.80f), Wood);
+		Box(TEXT("StorageBox_1"),   FVector(-2.05f, 9.85f, 1.62f), FVector(0.52f, 0.40f, 0.32f), Soft);
+		Box(TEXT("StorageBox_2"),   FVector(-2.05f, 9.85f, 1.18f), FVector(0.46f, 0.36f, 0.26f), Soft);
+		Box(TEXT("StorageBox_3"),   FVector(-2.05f, 11.60f, 0.42f), FVector(0.48f, 0.38f, 0.30f), Soft);
+		Box(TEXT("StorageCoat"),    FVector(-0.55f, 12.20f, 1.10f), FVector(0.30f, 0.42f, 1.50f), Fabric);
+		Box(TEXT("StorageSuitcase"),FVector(-1.20f, 12.10f, 0.16f), FVector(0.62f, 0.42f, 0.32f), Wood);
+		Box(TEXT("StorageJar_1"),   FVector(-2.05f, 9.85f, 1.34f), FVector(0.14f, 0.14f, 0.22f), Soft);
+		Box(TEXT("StorageJar_2"),   FVector(-2.28f, 9.85f, 1.34f), FVector(0.12f, 0.12f, 0.20f), Soft);
+
 		// --- подоконники и шторы на кухне и в спальне
 		Box(TEXT("KitchenCurtain"), FVector(6.05f, 5.55f, 1.55f), FVector(0.06f, 1.5f, 1.5f), Fabric);
 		Box(TEXT("BedroomCurtain"), FVector(6.12f, 10.30f, 1.55f), FVector(0.06f, 1.3f, 1.5f), Fabric);
