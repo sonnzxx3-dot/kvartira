@@ -67,6 +67,13 @@ public:
 
 	UFUNCTION(BlueprintCallable) void UnfreezeBreathing();
 
+	/**
+	 * Полный сброс звука и состояния при «Пройти снова». Без него после
+	 * концовки продолжает стучать сердцебиение, а HeartRate остаётся
+	 * взвинченным — новая игра начинается с паники из прошлой.
+	 */
+	UFUNCTION(BlueprintCallable) void ResetHorror();
+
 	/** Ассеты подставляет Blueprint-наследник в редакторе. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* HeartbeatLoop = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* BreathLoop = nullptr;

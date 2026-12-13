@@ -249,6 +249,13 @@ void AKvPlayerController::StartOver()
 		It->PullBack();
 	}
 
+	// звук и страх — в исходное: иначе сердцебиение финала продолжит стучать
+	// в тихой спальне новой игры
+	if (UKvHorrorSubsystem* Horror = W->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		Horror->ResetHorror();
+	}
+
 	// сюжет заново
 	if (UKvStorySubsystem* Story = W->GetSubsystem<UKvStorySubsystem>())
 	{

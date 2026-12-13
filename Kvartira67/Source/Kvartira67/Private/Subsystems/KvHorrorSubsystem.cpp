@@ -373,6 +373,31 @@ void UKvHorrorSubsystem::UnfreezeBreathing()
 	if (BreathComp) BreathComp->Play();
 }
 
+void UKvHorrorSubsystem::ResetHorror()
+{
+	Fear = 0.f;
+	HeartRate = 0.22f;
+	FootstepBudget = 0.f;
+	CreakBudget = 0.f;
+	bBreathFrozen = false;
+
+	if (HeartComp)
+	{
+		HeartComp->Stop();
+		HeartComp = nullptr;
+	}
+	if (BreathComp)
+	{
+		BreathComp->Stop();
+		BreathComp = nullptr;
+	}
+	if (UWorld* W = GetWorld())
+	{
+		W->GetTimerManager().ClearTimer(MixTimer);
+		W->GetTimerManager().SetTimer(MixTimer, [this]() { UpdateMix(); }, 0.15f, true);
+	}
+}
+
 void UKvHorrorSubsystem::UpdateMix()
 {
 	if (bMuted) return;
