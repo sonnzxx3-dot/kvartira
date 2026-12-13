@@ -292,7 +292,7 @@ void UKvStorySubsystem::TickRitual(float DeltaSeconds, const FVector& EyeLocatio
 bool UKvStorySubsystem::IsLookingAtBedroomMirror(const FVector& EyeLocation, const FVector& EyeForward) const
 {
 	// Совпадает с веб-срезом: 3.4 м, не уже конуса ~0.93
-	const FVector Mirror(6.09f * 100.f, 11.90f * 100.f, 1.55f * 100.f); // м -> см
+	const FVector Mirror(6.09f * 100.f, 10.30f * 100.f, 1.55f * 100.f); // м -> см (зеркало на глухой стене)
 	const FVector To = Mirror - EyeLocation;
 	if (To.Size() > 340.f) return false;
 	return FVector::DotProduct(To.GetSafeNormal(), EyeForward) > 0.93f;
@@ -594,7 +594,7 @@ void UKvStorySubsystem::SpawnNoteOnMirror()
 			// Чуть впереди стекла (зеркало на X=6.09) и СМЕЩЁН ВБОК от центра:
 			// точка взаимодействия висит ровно в середине зеркала, и листок
 			// ровно там закрывал бы её своим силуэтом.
-			const FVector Loc(6.02f * 100.f, 11.68f * 100.f, 1.62f * 100.f);
+			const FVector Loc(6.02f * 100.f, 10.08f * 100.f, 1.62f * 100.f);
 			FActorSpawnParameters Params;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
