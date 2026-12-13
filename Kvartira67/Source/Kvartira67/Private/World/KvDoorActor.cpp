@@ -11,8 +11,11 @@ AKvDoorActor::AKvDoorActor()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
+	Hinge = CreateDefaultSubobject<USceneComponent>(TEXT("Hinge"));
+	Hinge->SetupAttachment(Root);
+
 	Leaf = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Leaf"));
-	Leaf->SetupAttachment(Root);
+	Leaf->SetupAttachment(Hinge);
 	Leaf->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	Leaf->SetCollisionResponseToAllChannels(ECR_Block);
 	Leaf->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
@@ -22,10 +25,10 @@ void AKvDoorActor::BeginPlay()
 {
 	Super::BeginPlay();
 
-	ClosedRotation = Leaf->GetRelativeRotation();
+	ClosedRotation = Hinge->GetRelativeRotation();
 	bOpen = bStartOpen;
 	TargetRotation = bOpen ? ClosedRotation + FRotator(0.f, OpenAngle, 0.f) : ClosedRotation;
-	Leaf->SetRelativeRotation(TargetRotation);
+	Hinge->SetRelativeRotation(TargetRotation);
 
 	GetWorldTimerManager().SetTimer(TickHandle, this, &AKvDoorActor::TickDoor, 1.f / 60.f, true);
 	PromptText = bOpen ? ClosePrompt : OpenPrompt;
@@ -73,17 +76,17 @@ void AKvDoorActor::SetOpen(bool bNewOpen, bool bInstant)
 	TargetRotation = ClosedRotation + (bOpen ? FRotator(0.f, OpenAngle, 0.f) : FRotator::ZeroRotator);
 	if (bInstant)
 	{
-		Leaf->SetRelativeRotation(TargetRotation);
+		Hinge->SetRelativeRotation(TargetRotation);
 	}
 }
 
 void AKvDoorActor::TickDoor(float DeltaSeconds)
 {
-	const FRotator Cur = Leaf->GetRelativeRotation();
+	const FRotator Cur = Hinge->GetRelativeRotation();
 	if (Cur.Equals(TargetRotation, 0.15f)) return;
 
 	const FRotator Next = FMath::RInterpTo(Cur, TargetRotation, DeltaSeconds, OpenSpeed * 2.2f);
-	Leaf->SetRelativeRotation(Next);
+	Hinge->SetRelativeRotation(Next);
 
 	// лёгкий «скрип» в начале хода
 	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())

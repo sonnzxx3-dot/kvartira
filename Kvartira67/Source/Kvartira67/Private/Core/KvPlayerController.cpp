@@ -4,7 +4,6 @@
 #include "UI/KvHud.h"
 #include "Subsystems/KvHorrorSubsystem.h"
 
-#include "Blueprint/UserWidget.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -33,6 +32,15 @@ void AKvPlayerController::BeginPlay()
 	// HUD рисуется Canvas-ом (AKvHud), виджеты не нужны
 }
 
+void AKvPlayerController::PlacePawnAtStart(const FVector& Location, const FRotator& Rotation)
+{
+	if (APawn* P = GetPawn())
+	{
+		P->SetActorLocationAndRotation(Location, FRotator(0.f, Rotation.Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+		SetControlRotation(FRotator(-4.f, Rotation.Yaw, 0.f));
+	}
+}
+
 void AKvPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
@@ -46,18 +54,29 @@ void AKvPlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	// между кадрами удерживаем курсор в центре: точка прицела — это центр экрана
+	FocusTimer += DeltaSeconds;
+
+	// В оконном режиме без захвата мыши курсор может уплыть из окна — возвращаем его,
+	// только если он действительно далеко от центра (иначе съедаем дельту Enhanced Input).
 	if (!bShowMouseCursor && IsLocalController())
 	{
 		int32 VX = 0, VY = 0;
-		if (GetViewportSize(VX, VY) && VX > 0)
+		float MX = 0.f, MY = 0.f;
+		if (GetViewportSize(VX, VY) && VX > 0 && GetMousePosition(MX, MY))
 		{
-			SetMouseLocation(VX / 2, VY / 2);
+			const float DX = FMath::Abs(MX - VX * 0.5f);
+			const float DY = FMath::Abs(MY - VY * 0.5f);
+			if (DX > VX * 0.35f || DY > VY * 0.35f)
+			{
+				SetMouseLocation(VX / 2, VY / 2);
+			}
 		}
 	}
 
-	if (!bInputLocked)
+	// 10 Гц достаточно: подсказка не должна мерцать, а перебор акторов — быть дешёвым
+	if (!bInputLocked && FocusTimer > 0.1f)
 	{
+		FocusTimer = 0.f;
 		UpdateFocus();
 	}
 }
@@ -131,11 +150,9 @@ void AKvPlayerController::TryInteract()
 	AKvCharacter* Chr = GetKvCharacter();
 	if (!Chr) return;
 
-	if (!FocusedActor || !FocusedWeak.IsValid())
-	{
-		// пересобираем фокус немедленно: игрок мог нажать E сразу после поворота
-		UpdateFocus();
-	}
+	// Пересобираем фокус немедленно: игрок мог нажать E сразу после поворота,
+	// а троттлинг в Tick обновляет его только 10 раз в секунду.
+	UpdateFocus();
 
 	AActor* Target = FocusedWeak.Get();
 	if (!Target) return;

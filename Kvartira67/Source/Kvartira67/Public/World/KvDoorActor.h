@@ -38,6 +38,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Door") FText OpenPrompt = FText::FromString(TEXT("Открыть дверь"));
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Door") FText ClosePrompt = FText::FromString(TEXT("Закрыть дверь"));
 
+	/** Петля: вращается она, полотно смещено от неё на половину ширины. */
+	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Door") USceneComponent* Hinge = nullptr;
+
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Door") UStaticMeshComponent* Leaf = nullptr;
 
 protected:

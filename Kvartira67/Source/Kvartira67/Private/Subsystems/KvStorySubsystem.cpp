@@ -5,6 +5,10 @@
 #include "Horror/KvCreature.h"
 #include "UI/KvHud.h"
 #include "World/KvRoomVolume.h"
+#include "World/KvDoorActor.h"
+#include "World/KvAtmosphere.h"
+#include "World/KvFlickerLight.h"
+#include "Components/PointLightComponent.h"
 
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -117,6 +121,20 @@ void UKvStorySubsystem::TickStory(float DeltaSeconds, const FVector& PlayerLocat
 	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
 	{
 		Fear = HS->GetFear();
+	}
+
+	// воздух густеет вместе со страхом и временем на часах
+	if (UWorld* W = GetWorld())
+	{
+		if (!Atmosphere.IsValid())
+		{
+			for (TActorIterator<AKvAtmosphere> It(W); It; ++It) { Atmosphere = *It; break; }
+		}
+		if (AKvAtmosphere* A = Atmosphere.Get())
+		{
+			const float ClockDread = FMath::Clamp((ClockMinutes - (23 * 60 + 47)) / 20.f, 0.f, 1.f);
+			A->SetDread(FMath::Max(Fear * 0.85f, ClockDread));
+		}
 	}
 }
 
@@ -313,8 +331,19 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 
 	if (StoryTag == TEXT("door_bedroom"))
 	{
-		bBedroomDoorClosed = true;
-		ShowSubtitle(FText::FromString(TEXT("Дверь закрыта. В квартире стало тише.")), 3.4f);
+		// состояние двери спрашиваем у неё самой, а не угадываем
+		bool bClosed = true;
+		if (UWorld* W = GetWorld())
+		{
+			for (TActorIterator<AKvDoorActor> It(W); It; ++It)
+			{
+				if (It->StoryTag == TEXT("door_bedroom")) { bClosed = !It->IsOpen(); break; }
+			}
+		}
+		bBedroomDoorClosed = bClosed;
+		ShowSubtitle(bClosed
+			? FText::FromString(TEXT("Дверь закрыта. В квартире стало тише."))
+			: FText::FromString(TEXT("Дверь снова открыта.")), 3.4f);
 		return;
 	}
 
@@ -564,6 +593,20 @@ void UKvStorySubsystem::DoLightsOff()
 {
 	if (bLightsOff) return;
 	bLightsOff = true;
+
+	// темнота должна быть темнотой: гасим тёплые лампы, оставляя лунный свет
+	if (UWorld* W = GetWorld())
+	{
+		for (TActorIterator<AKvFlickerLight> It(W); It; ++It)
+		{
+			const float Temp = It->Light ? It->Light->Temperature : 2700.f;
+			if (Temp < 6000.f)
+			{
+				It->BaseIntensity *= 0.04f;
+				It->SetFlickerAmount(0.9f);
+			}
+		}
+	}
 	CompleteTask(TEXT("lights"));
 	ShowToast(FText::FromString(TEXT("Свет погас")));
 	ShowSubtitle(FText::FromString(TEXT("Ты гасишь свет. Дом становится другим.")), 5.0f);
@@ -588,6 +631,19 @@ void UKvStorySubsystem::DoLightsOn()
 {
 	if (!bLightsOff) return;
 	bLightsOff = false;
+
+	if (UWorld* W = GetWorld())
+	{
+		for (TActorIterator<AKvFlickerLight> It(W); It; ++It)
+		{
+			const float Temp = It->Light ? It->Light->Temperature : 2700.f;
+			if (Temp < 6000.f)
+			{
+				It->BaseIntensity = FMath::Max(It->BaseIntensity / 0.04f, 20.f);
+				It->SetFlickerAmount(0.22f);
+			}
+		}
+	}
 	ShowToast(FText::FromString(TEXT("Свет снова включён")));
 	RitualGazeTime = 0.f;
 

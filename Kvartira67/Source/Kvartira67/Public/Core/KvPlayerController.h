@@ -20,6 +20,9 @@ public:
 	AKvPlayerController();
 
 	virtual void BeginPlay() override;
+
+	/** Поставить пешку в известную точку старта (если карта пустая). */
+	UFUNCTION(BlueprintCallable) void PlacePawnAtStart(const FVector& Location, const FRotator& Rotation);
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupInputComponent() override;
 
@@ -41,6 +44,7 @@ protected:
 	void OnMouseMove(float DeltaX, float DeltaY);
 
 private:
+	float FocusTimer = 0.f;
 	AActor* FocusedActor = nullptr;
 	TScriptInterface<IKvInteractable> FocusedInteractable;
 	TWeakObjectPtr<AActor> FocusedWeak;

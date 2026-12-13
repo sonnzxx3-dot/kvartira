@@ -49,6 +49,7 @@ protected:
 	void DrawToast();
 	void DrawChapter();
 
+	void DrawCentered(const FString& Text, float Y, const FLinearColor& Color, class UFont* Font, float Scale = 1.f);
 	void DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, const FLinearColor& Color, float Scale = 1.f, bool bCenter = false, bool bItalic = false);
 	FString WrapText(const FString& In, float MaxWidth, float Scale) const;
 

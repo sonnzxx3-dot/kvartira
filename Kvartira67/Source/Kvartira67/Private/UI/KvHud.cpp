@@ -127,11 +127,10 @@ void AKvHud::DrawChapter()
 {
 	if (ChapterTitle.IsEmpty() || ChapterTime <= 0.f) return;
 	const float A = FMath::Clamp(ChapterTime / 1.2f, 0.f, 1.f);
-	const float CX = Canvas->ClipX * 0.5f;
 	const float Y = Canvas->ClipY * 0.14f;
 
-	DrawText(TEXT("ГЛАВА ПЕРВАЯ"), FLinearColor(0.72f, 0.62f, 0.44f, A * 0.85f), CX - 62.f, Y - 26.f, FontSmall, 0.9f);
-	DrawText(ChapterTitle.ToString(), FLinearColor(0.95f, 0.91f, 0.82f, A), CX - 120.f, Y, FontBig, 1.35f);
+	DrawCentered(TEXT("ГЛАВА ПЕРВАЯ"), Y - 26.f, FLinearColor(0.72f, 0.62f, 0.44f, A * 0.85f), FontSmall, 0.9f);
+	DrawCentered(ChapterTitle.ToString(), Y, FLinearColor(0.95f, 0.91f, 0.82f, A), FontBig, 1.35f);
 }
 
 void AKvHud::DrawSubtitleBlock()
@@ -150,19 +149,17 @@ void AKvHud::DrawPromptBlock()
 {
 	if (PromptText.IsEmpty()) return;
 
-	const float CX = Canvas->ClipX * 0.5f;
 	const float Y = Canvas->ClipY * 0.66f;
 	const FString S = FString::Printf(TEXT("E — %s"), *PromptText.ToString().ToUpper());
-	DrawText(S, FLinearColor(0.86f, 0.78f, 0.58f, 0.95f), CX - S.Len() * 4.6f, Y, FontSmall, 1.f);
+	DrawCentered(S, Y, FLinearColor(0.86f, 0.78f, 0.58f, 0.95f), FontSmall, 1.f);
 }
 
 void AKvHud::DrawToast()
 {
 	if (ToastText.IsEmpty()) return;
-	const float CX = Canvas->ClipX * 0.5f;
 	const float Y = Canvas->ClipY * 0.22f;
 	const FString S = ToastText.ToString();
-	DrawText(S, FLinearColor(0.85f, 0.76f, 0.55f, 0.9f), CX - S.Len() * 4.2f, Y, FontSmall, 1.f);
+	DrawCentered(S, Y, FLinearColor(0.85f, 0.76f, 0.55f, 0.9f), FontSmall, 1.f);
 }
 
 void AKvHud::DrawJournal()
@@ -215,7 +212,6 @@ void AKvHud::DrawPeepholeMask()
 
 void AKvHud::DrawEnding()
 {
-	const float CX = Canvas->ClipX * 0.5f;
 	const float CY = Canvas->ClipY * 0.5f;
 
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.985f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
@@ -234,8 +230,8 @@ void AKvHud::DrawEnding()
 		Body = TEXT("Дверь закрыта, свет погас, ты смотришь — и в зеркале наконец не ты. Вера уходит по коридору в свою комнату. Часы показывают 23:68. Впервые за восемь лет они идут дальше.");
 	}
 
-	DrawText(TEXT("КОНЦОВКА"), FLinearColor(0.62f, 0.54f, 0.38f, 0.9f), CX - 44.f, CY - 150.f, FontSmall, 0.9f);
-	DrawText(Title, FLinearColor(0.96f, 0.92f, 0.84f, 1.f), CX - Title.Len() * 14.f, CY - 106.f, FontBig, 1.9f);
+	DrawCentered(TEXT("КОНЦОВКА"), CY - 150.f, FLinearColor(0.62f, 0.54f, 0.38f, 0.9f), FontSmall, 0.9f);
+	DrawCentered(Title, CY - 106.f, FLinearColor(0.96f, 0.92f, 0.84f, 1.f), FontBig, 1.9f);
 
 	const FString Wrapped = WrapText(Body, 620.f, 1.f);
 	TArray<FString> Lines;
@@ -243,12 +239,20 @@ void AKvHud::DrawEnding()
 	float LY = CY - 40.f;
 	for (const FString& L : Lines)
 	{
-		DrawText(L, FLinearColor(0.80f, 0.77f, 0.71f, 0.95f), CX - 300.f, LY, FontSmall, 1.f);
+		DrawCentered(L, LY, FLinearColor(0.80f, 0.77f, 0.71f, 0.95f), FontSmall, 1.f);
 		LY += 26.f;
 	}
 
-	DrawText(TEXT("Enter — пройти снова      Esc — выход"), FLinearColor(0.55f, 0.50f, 0.40f, 0.85f), CX - 170.f, CY + 190.f, FontSmall, 0.95f);
-	DrawText(TEXT("Вертикальный срез на Unreal Engine 5.8. Полная игра — дальше."), FLinearColor(0.36f, 0.33f, 0.27f, 0.8f), CX - 240.f, CY + 226.f, FontSmall, 0.85f);
+	DrawCentered(TEXT("Enter — пройти снова      Esc — выход"), CY + 190.f, FLinearColor(0.55f, 0.50f, 0.40f, 0.85f), FontSmall, 0.95f);
+	DrawCentered(TEXT("Вертикальный срез на Unreal Engine 5.8. Полная игра — дальше."), CY + 226.f, FLinearColor(0.36f, 0.33f, 0.27f, 0.8f), FontSmall, 0.85f);
+}
+
+void AKvHud::DrawCentered(const FString& Text, float Y, const FLinearColor& Color, class UFont* Font, float Scale)
+{
+	if (!Canvas || !Font) return;
+	float XL = 0.f, YL = 0.f;
+	Canvas->StrLen(Font, Text, XL, YL);
+	DrawText(Text, Color, Canvas->ClipX * 0.5f - XL * Scale * 0.5f, Y, Font, Scale);
 }
 
 void AKvHud::DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, const FLinearColor& Color, float Scale, bool bCenter, bool bItalic)
@@ -259,10 +263,13 @@ void AKvHud::DrawWrappedText(const FString& Text, float X, float Y, float MaxWid
 	float LY = Y;
 	for (const FString& L : Lines)
 	{
-		const float W = L.Len() * 7.4f * Scale;
+		float XL = 0.f, YL = 0.f;
+		Canvas->StrLen(FontSmall, L, XL, YL);
+
+		const float W = XL * Scale;
 		const float LX = bCenter ? X - W * 0.5f : X;
 		DrawText(L, Color, LX, LY, FontSmall, Scale);
-		LY += 26.f * Scale;
+		LY += (YL + 6.f) * Scale;
 	}
 	(void)MaxWidth;
 }

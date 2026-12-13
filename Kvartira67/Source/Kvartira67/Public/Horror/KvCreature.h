@@ -1,15 +1,19 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "KvCreature.generated.h"
 
 class USkeletalMeshComponent;
+class UStaticMeshComponent;
 class UAnimMontage;
 
 /**
- * «Фигура». Высокая, тонкая, стоит на площадке и смотрит в глазок.
- * Не гоняется за игроком: её роль — присутствие. В финале — единственный шаг в квартиру.
+ * «Фигура» — то, что стоит на площадке и смотрит в глазок.
+ *
+ * Меша в проекте нет, поэтому силуэт собран процедурно: вытянутое тело, узкие плечи,
+ * голова чуть набок, длинные руки. Тёмный матовый материал, лёгкое покачивание —
+ * и в темноте это читается как человек, которого там быть не должно.
  */
 UCLASS()
 class KVARTIRA67_API AKvCreature : public ACharacter
@@ -28,20 +32,17 @@ public:
 	UFUNCTION(BlueprintCallable) void SetVisibleToPlayer(bool bVisible);
 	UFUNCTION(BlueprintPure) bool IsManifested() const { return bManifested; }
 
-	/** Медленное «дыхание» корпуса, когда фигура замерла. */
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") float IdleSwayAmplitude = 0.9f;
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") float IdleSwaySpeed = 0.35f;
-
-	/** Как близко к глазку фигура подходит. */
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") float PeepholeLeaningDistance = 0.35f;
 
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") UAnimMontage* LeanMontage = nullptr;
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") UAnimMontage* AppearMontage = nullptr;
 
 protected:
-	UFUNCTION() void TickPresence(float DeltaSeconds);
+	void BuildSilhouette();
+	void TickPresence();
 
-	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Creature") USkeletalMeshComponent* Body = nullptr;
+	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Creature") USceneComponent* FigureRoot = nullptr;
 
 	bool bManifested = false;
 	bool bLeaning = false;

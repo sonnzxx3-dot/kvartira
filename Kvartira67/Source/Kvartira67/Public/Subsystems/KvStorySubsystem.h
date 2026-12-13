@@ -7,6 +7,7 @@
 
 class AKvCharacter;
 class AKvCreature;
+class AKvAtmosphere;
 class AKvHud;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FKvSubtitle, const FText&, Text);
@@ -101,6 +102,8 @@ public:
 
 	/** Ссылка на монстра в квартире — ставится его собственным BeginPlay. */
 	UPROPERTY(BlueprintReadWrite, Category = "Kvartira|Story") TWeakObjectPtr<AKvCreature> Creature;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Kvartira|Story") TWeakObjectPtr<AKvAtmosphere> Atmosphere;
 
 	/** Ссылка на HUD/игрока, чтобы не искать каждый кадр. */
 	UPROPERTY(BlueprintReadWrite, Category = "Kvartira|Story") TWeakObjectPtr<AKvCharacter> PlayerCharacter;
