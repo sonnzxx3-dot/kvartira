@@ -128,6 +128,8 @@ protected:
 	float FootstepBudget = 0.f;
 	float CreakBudget = 0.f;
 	bool bMuted = false;
-	bool bBreathFrozen = true;
+	// bBreathFrozen убран: он писался в трёх местах и не читался ни в одном.
+	// Дыхание создаётся единственным путём — из UnfreezeBreathing, — а до
+	// этого BreathComp просто nullptr, то есть «заморожено» и без флага.
 	FTimerHandle MixTimer;
 };
