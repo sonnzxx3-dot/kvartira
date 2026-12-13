@@ -50,6 +50,13 @@ public:
 private:
 	UFUNCTION() void HandleEndingReached(EKvEnding Ending);
 
+	/**
+	 * Задача изменилась. До этой подписки FKvTaskChanged бродкастился
+	 * в пустоту: игрок выполнял сюжетное действие и не получал ни звука,
+	 * ни строки — галочка появлялась только в журнале по клавише J.
+	 */
+	UFUNCTION() void HandleTaskChanged(FName TaskId, bool bDone);
+
 	TWeakObjectPtr<AKvCharacter> CachedCharacter;
 	bool bEndingReached = false;
 	float FocusTimer = 0.f;

@@ -44,6 +44,13 @@ void AKvHud::ShowToast(const FText& Text, float Duration)
 	ToastTime = Duration;
 }
 
+void AKvHud::ShowTaskDone(const FString& TaskText)
+{
+	TaskDoneText = TaskText;
+	TaskDoneDuration = 2.6f;
+	TaskDoneTime = TaskDoneDuration;
+}
+
 void AKvHud::SetPrompt(const FText& Text)
 {
 	PromptText = Text;
@@ -111,6 +118,7 @@ void AKvHud::DrawHUD()
 	const float DT = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
 	if (SubtitleTime > 0.f) { SubtitleTime -= DT; if (SubtitleTime <= 0.f) SubtitleText = FText::GetEmpty(); }
 	if (ToastTime > 0.f) { ToastTime -= DT; if (ToastTime <= 0.f) ToastText = FText::GetEmpty(); }
+	if (TaskDoneTime > 0.f) { TaskDoneTime -= DT; if (TaskDoneTime <= 0.f) TaskDoneText.Reset(); }
 	if (ChapterTime > 0.f) { ChapterTime -= DT; if (ChapterTime <= 0.f) ChapterTitle = FText::GetEmpty(); }
 
 	if (Story)
@@ -153,6 +161,7 @@ void AKvHud::DrawHUD()
 		DrawSubtitleBlock();
 		DrawPromptBlock();
 		DrawToast();
+		DrawTaskDone();
 		if (bJournalVisible) DrawJournal();
 	}
 }
@@ -251,6 +260,37 @@ void AKvHud::DrawCrosshair()
 		DrawRect(C, CX - 1.f, CY - Gap - Len, 2.f, Len);
 		DrawRect(C, CX - 1.f, CY + Gap,      2.f, Len);
 	}
+}
+
+void AKvHud::DrawTaskDone()
+{
+	if (TaskDoneText.IsEmpty() || TaskDoneTime <= 0.f) return;
+
+	// Выполненная задача до сих пор не давала никакой обратной связи:
+	// галочка появлялась в журнале, который надо ещё открыть клавишей J.
+	// Игрок делал правильное действие и не узнавал об этом — самая
+	// обидная разновидность «непонятно, что делать».
+	const float Elapsed = TaskDoneDuration - TaskDoneTime;
+	const float In = FMath::Clamp(Elapsed / 0.2f, 0.f, 1.f);
+	const float Out = FMath::Clamp(TaskDoneTime / 0.7f, 0.f, 1.f);
+	const float A = FMath::SmoothStep(0.f, 1.f, FMath::Min(In, Out));
+
+	// Слева, под часами: там же, где живёт время, — взгляд уже приучен
+	// смотреть в этот угол, когда что-то меняется.
+	const float X = 42.f;
+	const float Y = 96.f;
+
+	const FString Line = FString::Printf(TEXT("✓  %s"), *TaskDoneText);
+
+	// Подложка, чтобы строка читалась на светлых обоях.
+	float XL = 0.f, YL = 0.f;
+	Canvas->StrLen(FontSmall, Line, XL, YL);
+	DrawRect(FLinearColor(0.03f, 0.04f, 0.05f, 0.58f * A), X - 12.f, Y - 6.f, XL + 24.f, YL + 14.f);
+
+	DrawText(Line, FLinearColor(0.62f, 0.78f, 0.62f, A), X, Y, FontSmall, 0.95f);
+
+	// Тонкая полоса слева — маркер «это системное сообщение, не речь».
+	DrawRect(FLinearColor(0.45f, 0.72f, 0.48f, A * 0.9f), X - 10.f, Y - 4.f, 2.f, YL + 10.f);
 }
 
 void AKvHud::DrawClock()

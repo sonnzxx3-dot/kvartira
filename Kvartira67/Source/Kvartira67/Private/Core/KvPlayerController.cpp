@@ -67,6 +67,36 @@ void AKvPlayerController::BeginPlay()
 	if (UKvStorySubsystem* Story = GetWorld() ? GetWorld()->GetSubsystem<UKvStorySubsystem>() : nullptr)
 	{
 		Story->OnEndingReached.AddDynamic(this, &AKvPlayerController::HandleEndingReached);
+		Story->OnTaskChanged.AddDynamic(this, &AKvPlayerController::HandleTaskChanged);
+	}
+}
+
+void AKvPlayerController::HandleTaskChanged(FName TaskId, bool bDone)
+{
+	// Реагируем только на ВЫПОЛНЕНИЕ. Новую задачу игрок и так увидит
+	// в журнале, а вот закрытую — нет, если не открыть J.
+	if (!bDone) return;
+
+	UKvStorySubsystem* Story = GetWorld() ? GetWorld()->GetSubsystem<UKvStorySubsystem>() : nullptr;
+	if (!Story) return;
+
+	FString Text;
+	for (const FKvTask& T : Story->GetTasks())
+	{
+		if (T.Id == TaskId) { Text = T.Text.ToString(); break; }
+	}
+	if (Text.IsEmpty()) return;
+
+	if (AKvHud* H = GetKvHud())
+	{
+		H->ShowTaskDone(Text);
+	}
+
+	// Тихий щелчок: слуховая отметка, что действие засчитано. Тот же
+	// процедурный тик, что и у часов, — он уже есть и не требует ассета.
+	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		HS->PlayClockTick();
 	}
 }
 
