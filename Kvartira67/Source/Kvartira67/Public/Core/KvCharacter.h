@@ -95,6 +95,12 @@ protected:
 	void FinishPeepholeReturn();
 
 	/**
+	 * Идёт перелёт камеры к глазку или обратно. Пока он идёт, FOV ведёт
+	 * перелёт — актор глазка не должен его перезаписывать своим «дыханием».
+	 */
+	bool IsPeepholeBlending() const { return bPeepBlending; }
+
+	/**
 	 * Жёстко прекратить режим глазка: без перелёта, без звука, без возврата
 	 * FOV-интерполяцией. Только для рестарта и смены мира, где героя всё
 	 * равно телепортирует.
@@ -147,6 +153,8 @@ private:
 	 */
 	FVector PeepFromLoc;
 	FRotator PeepFromRot;
+	float PeepFromFov = 0.f;
+	float PeepTargetFov = 0.f;
 	FVector PeepTargetLoc;
 	FRotator PeepTargetRot;
 	float PeepBlend = 1.f;          // 1 = перелёт закончен

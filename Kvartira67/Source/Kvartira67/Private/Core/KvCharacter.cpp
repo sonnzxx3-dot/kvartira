@@ -183,7 +183,12 @@ void AKvCharacter::EnterPeepholeView(const FVector& EyeLocation, const FRotator&
 	// любой SetWorldLocation будет перетёрт контроллером в тот же кадр.
 	Camera->bUsePawnControlRotation = false;
 	bInPeepholeView = true;
-	Camera->FieldOfView = FovOverride;
+
+	// FOV тоже переливаем вместе с позицией: раньше он прыгал 88 -> 92
+	// в первом же кадре, пока камера ещё летела. Глаз цепляется за такие
+	// вещи сильнее, чем за сам перелёт.
+	PeepFromFov = Camera->FieldOfView;
+	PeepTargetFov = FovOverride;
 
 	// НЕ телепорт. Запоминаем старт и цель, а перелёт делаем в Tick —
 	// 0.45 секунды, SmoothStep. Рывок камеры на полтора метра читается
@@ -221,6 +226,8 @@ void AKvCharacter::ExitPeepholeView()
 		+ FVector(0.f, 0.f, BaseCameraZ + GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	PeepTargetLoc = BodyLoc;
 	PeepTargetRot = FRotator(-4.f, PrePeepholeTransform.Rotator().Yaw, 0.f);
+	PeepFromFov = Camera->FieldOfView;
+	PeepTargetFov = PrePeepholeFov;
 
 	// Знак «идёт обратный перелёт»: Tick по нему поймёт, что по завершении
 	// надо вернуть управление, а не просто остановить камеру у глазка.
@@ -324,6 +331,7 @@ void AKvCharacter::Tick(float DeltaSeconds)
 			Camera->SetWorldLocationAndRotation(
 				FMath::Lerp(PeepFromLoc, PeepTargetLoc, T),
 				FMath::Lerp(PeepFromRot, PeepTargetRot, T));
+			Camera->FieldOfView = FMath::Lerp(PeepFromFov, PeepTargetFov, T);
 			if (PeepBlend >= 1.f)
 			{
 				bPeepBlending = false;

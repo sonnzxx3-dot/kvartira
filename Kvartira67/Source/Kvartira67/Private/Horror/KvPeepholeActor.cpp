@@ -1,4 +1,4 @@
-#include "Horror/KvPeepholeActor.h"
+﻿#include "Horror/KvPeepholeActor.h"
 #include "Core/KvCharacter.h"
 #include "Subsystems/KvStorySubsystem.h"
 #include "Subsystems/KvHorrorSubsystem.h"
@@ -135,6 +135,13 @@ void AKvPeepholeActor::Tick(float DeltaSeconds)
 	{
 		if (AKvCharacter* Chr = Cast<AKvCharacter>(PC->GetPawn()); Chr && Chr->GetCamera())
 		{
+			// Пока идёт плавный подъезд камеры, FOV ведёт перелёт.
+			// Если писать сюда каждый кадр, значения будут драться:
+			// перелёт ставит 91.2, дыхание тут же — 92.0, и на границе
+			// круга видно мелкое дрожание. Начинаем дышать только
+			// после того, как камера встала.
+			if (Chr->IsPeepholeBlending()) return;
+
 			// Дыхание «оптики» — это FOV, а не поворот. Поворот камеры здесь
 			// категорически нельзя трогать: контроллер перезаписывает его из
 			// control rotation, и картинка дёргается.
