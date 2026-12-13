@@ -263,8 +263,9 @@ void UKvHorrorSubsystem::SetFear(float NewFear)
 
 void UKvHorrorSubsystem::PlayKnock(const FVector& At, int32 Count, float Force)
 {
-	USoundBase* Cue = GetKnockSound();
-	if (!Cue || !GetWorld()) return;
+	if (!GetWorld()) return;
+	// проверяем, что звук вообще есть — иначе нечего и планировать
+	if (!GetKnockSound()) return;
 
 	// три удара с паузами — ритм из веб-среза
 	const float Gap = 0.34f;
@@ -273,9 +274,16 @@ void UKvHorrorSubsystem::PlayKnock(const FVector& At, int32 Count, float Force)
 		FTimerHandle H;
 		const float Delay = i * Gap;
 		const float Volume = FMath::Clamp(0.55f + i * 0.1f, 0.f, 1.f) * Force;
+		// Cue берём ЗАНОВО внутри лямбды, а не захватываем сырой указатель:
+		// PROCEDURAL-волна живёт в ProceduralCache и может быть собрана GC,
+		// если между постановкой таймера и выстрелом случится сборка мусора.
 		GetWorld()->GetTimerManager().SetTimer(H, [this, At, Volume]()
 		{
-			UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, Volume, FMath::FRandRange(0.97f, 1.03f));
+			if (!GetWorld()) return;
+			if (USoundBase* C = GetKnockSound())
+			{
+				UGameplayStatics::PlaySoundAtLocation(GetWorld(), C, At, Volume, FMath::FRandRange(0.97f, 1.03f));
+			}
 			SetFear(FMath::Min(1.f, Fear + 0.12f));
 		}, Delay, false);
 	}
