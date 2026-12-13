@@ -276,7 +276,7 @@ void AKvApartmentBuilder::BuildApartment()
 			UKvProcMaterials::Get(EKvPalette::WallHall));
 	};
 	Lintel(TEXT("Lintel_Living"),   0.55f, 4.5f, 1.45f, 4.5f);
-	Lintel(TEXT("Lintel_Bedroom"),  2.0f, 10.6f, 2.0f, 11.4f);
+	Lintel(TEXT("Lintel_Bedroom"),  2.0f, 10.55f, 2.0f, 11.45f);
 	Lintel(TEXT("Lintel_Entrance"), 0.45f, 13.5f, 1.35f, 13.5f);
 
 	// ---------- стены: те же проёмы, что в веб-срезе
@@ -292,7 +292,7 @@ void AKvApartmentBuilder::BuildApartment()
 	WallN(5.f, 0.f, 5.f, 4.5f);
 	// коридор
 	WallN(0.f, 4.5f, 0.f, 6.f); WallN(0.f, 7.3f, 0.f, 9.6f); WallN(0.f, 9.6f, 0.f, 10.4f); WallN(0.f, 11.2f, 0.f, 13.5f);
-	WallN(2.f, 5.6f, 2.f, 6.f); WallN(2.f, 6.f, 2.f, 10.6f); WallN(2.f, 11.4f, 2.f, 13.5f);
+	WallN(2.f, 5.6f, 2.f, 6.f); WallN(2.f, 6.f, 2.f, 10.55f); WallN(2.f, 11.45f, 2.f, 13.5f);
 	WallN(0.f, 13.5f, 0.45f, 13.5f); WallN(1.35f, 13.5f, 2.f, 13.5f);
 	// кухня
 	// ЗАПЛАТКА: зал кончается на X=5, кухня начинается на X=2 по Y. Участок
@@ -441,7 +441,7 @@ void AKvApartmentBuilder::BuildApartment()
 	// Спальня 10.6..11.4 по Y (стена вдоль Y) → створка по +Y, yaw 0.
 	// Вход 0.45..1.35 по X (стена вдоль X) → створка по +X, yaw 90.
 	Door(TEXT("KV_Door_Living"),   FVector(1.45f, 4.5f, 0.f),   90.f, TEXT("door_living"),   false);
-	AKvDoorActor* BedroomDoor = Door(TEXT("KV_Door_Bedroom"), FVector(2.0f, 10.6f, 0.f), 0.f, TEXT("door_bedroom"), false);
+	AKvDoorActor* BedroomDoor = Door(TEXT("KV_Door_Bedroom"), FVector(2.0f, 10.55f, 0.f), 0.f, TEXT("door_bedroom"), false);
 	if (BedroomDoor)
 	{
 		// Отрицательный угол открывает створку в +X, то есть внутрь спальни.
