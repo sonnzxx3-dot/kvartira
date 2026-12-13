@@ -9,6 +9,7 @@
 #include "TimerManager.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Core/KvCharacter.h"
 
 
 // ============================================================================
@@ -322,8 +323,20 @@ void UKvHorrorSubsystem::PlayStinger()
 	UGameplayStatics::PlaySound2D(GetWorld(), Stinger, 0.9f, FMath::FRandRange(0.96f, 1.04f));
 	SetFear(1.f);
 
+	// ТРЯСКА. Раньше здесь стояло «if (FearShake) PC->ClientStartCameraShake(...)»,
+	// а FearShake — это TSubclassOf<UCameraShakeBase> без единого ассета в
+	// проекте. Условие всегда ложное, значит камера не дрогнула ни разу за
+	// всю игру: стингер орал, страх прыгал на 1.0, а картинка стояла.
+	//
+	// Теперь тряску делает сам персонаж — у него уже есть камера и один
+	// общий расчёт трансформа за кадр (дыхание+шаг+тряска).
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
+		if (AKvCharacter* Chr = Cast<AKvCharacter>(PC->GetPawn()))
+		{
+			Chr->AddCameraShake(3.2f, 0.55f);
+		}
+		// Ассет, если его когда-нибудь подключат, тоже отработает.
 		if (FearShake) PC->ClientStartCameraShake(FearShake);
 	}
 }
