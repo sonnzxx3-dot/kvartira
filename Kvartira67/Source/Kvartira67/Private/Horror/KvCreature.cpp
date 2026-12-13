@@ -129,6 +129,9 @@ void AKvCreature::AppearAt(const FVector& Location, const FRotator& Rotation)
 	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
 	{
 		HS->SetFear(FMath::Max(HS->GetFear(), 0.55f));
+		// Говорим подсистеме, ОТКУДА шептать: звук должен идти из
+		// точки фигуры, а не висеть в наушниках.
+		HS->WhisperFrom = GetActorLocation();
 		HS->PlayWhisper(0.9f);
 	}
 }
