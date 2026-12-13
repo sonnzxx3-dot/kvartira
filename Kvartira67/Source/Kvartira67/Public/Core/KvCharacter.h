@@ -27,6 +27,25 @@ public:
 
 	/** Взгляд в глазок: камера переезжает к двери, управление замораживается. */
 	void EnterPeepholeView(const FVector& EyeLocation, const FRotator& EyeRotation, float FovOverride);
+
+	/**
+	 * Идёт перелёт камеры к глазку или обратно. Пока он идёт, FOV ведёт
+	 * перелёт — актор глазка не должен перезаписывать его своим «дыханием».
+	 *
+	 * В public: зовётся из AKvPeepholeActor::Tick. Этот класс уже один
+	 * раз ловил такую ошибку — WhisperFrom попал в protected и не
+	 * собрался бы из AKvCreature.
+	 */
+	bool IsPeepholeBlending() const { return bPeepBlending; }
+
+	/**
+	 * Жёстко прекратить режим глазка: без перелёта, без звука, без
+	 * возврата FOV. Только для рестарта: плавный перелёт там всё равно
+	 * превращается в двойной рывок, потому что героя телепортирует.
+	 *
+	 * В public: зовётся из AKvPeepholeActor::ForceClose.
+	 */
+	UFUNCTION(BlueprintCallable) void AbortPeepholeView();
 	void ExitPeepholeView();
 
 	/** Кинематографичная «съезжающая» камера для финала. */
@@ -94,18 +113,6 @@ protected:
 	/** Завершение обратного перелёта из глазка: возврат управления и FOV. */
 	void FinishPeepholeReturn();
 
-	/**
-	 * Идёт перелёт камеры к глазку или обратно. Пока он идёт, FOV ведёт
-	 * перелёт — актор глазка не должен его перезаписывать своим «дыханием».
-	 */
-	bool IsPeepholeBlending() const { return bPeepBlending; }
-
-	/**
-	 * Жёстко прекратить режим глазка: без перелёта, без звука, без возврата
-	 * FOV-интерполяцией. Только для рестарта и смены мира, где героя всё
-	 * равно телепортирует.
-	 */
-	void AbortPeepholeView();
 
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira") UCameraComponent* Camera = nullptr;
 
