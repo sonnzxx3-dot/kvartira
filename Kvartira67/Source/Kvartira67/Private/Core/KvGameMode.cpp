@@ -212,7 +212,6 @@ void AKvGameMode::EnsurePlayableWorld()
 			PS->SetActorLabel(TEXT("KV_PlayerStart"));
 #endif
 			PS->Tags.Add(TEXT("KV_PlayerStart"));
-			(void)PS;
 		}
 	}
 
