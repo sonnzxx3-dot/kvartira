@@ -65,6 +65,8 @@ protected:
 
 	float SubtitleTime = 0.f;
 	float SubtitleDuration = 0.f;
+	/** Курсив для «голоса» из-за стены: раньше флаг принимался и терялся. */
+	bool SubtitleItalic = false;
 	float ToastTime = 0.f;
 	float ToastDuration = 0.f;
 	float ChapterTime = 0.f;

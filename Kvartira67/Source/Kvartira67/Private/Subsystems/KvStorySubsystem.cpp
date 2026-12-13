@@ -387,7 +387,7 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 		if (!bNoteRead)
 		{
 			bNoteRead = true;
-			ShowSubtitle(KvText::NoteLine, 6.0f);
+			ShowSubtitle(KvText::NoteLine, 6.0f, true);
 			AddTask(TEXT("lights"), FText::FromString(TEXT("Выключатель — в коридоре, у входной двери")));
 			AddTask(TEXT("mirror2"), FText::FromString(TEXT("Закрыть дверь спальни и смотреть в зеркало")));
 		}
@@ -403,7 +403,7 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 			// Первый раз зеркало показывает записку: читаем здесь же, одним действием.
 			// Два отдельных пропа в одной точке — это лотерея для прицела.
 			bNoteRead = true;
-			ShowSubtitle(KvText::NoteLine, 5.4f);
+			ShowSubtitle(KvText::NoteLine, 5.4f, true);
 			AddTask(TEXT("lights"), FText::FromString(TEXT("Выключатель — в коридоре, у входной двери")));
 			AddTask(TEXT("mirror2"), FText::FromString(TEXT("Закрыть дверь спальни и смотреть в зеркало")));
 			ShowToast(FText::FromString(TEXT("Записка прочитана")));
@@ -427,7 +427,7 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 
 	if (StoryTag == TEXT("mirror_hall") || StoryTag == TEXT("mirror_bath"))
 	{
-		ShowSubtitle(FText::FromString(TEXT("Ты видишь себя. И ещё кого-то за спиной.")), 4.2f);
+		ShowSubtitle(FText::FromString(TEXT("Ты видишь себя. И ещё кого-то за спиной.")), 4.2f, true);
 		return;
 	}
 
@@ -757,7 +757,7 @@ void UKvStorySubsystem::OnRitualNoteRead()
 {
 	if (bNoteRead) return;
 	bNoteRead = true;
-	ShowSubtitle(KvText::NoteLine, 6.0f);
+	ShowSubtitle(KvText::NoteLine, 6.0f, true);
 }
 
 void UKvStorySubsystem::DoLightsOff()
