@@ -231,13 +231,19 @@ void AKvHud::DrawCrosshair()
 	// AHUD::DrawRect умеет только прямоугольники, поэтому окружность
 	// собирается из 20 коротких штрихов по кругу. Дёшево и без шрифтовых
 	// глифов, которые могли бы не найтись в сборке.
+	// Шаг по ВРЕМЕНИ, не по кадру. Было +0.06 за кадр: на 120 Гц кольцо
+	// раскрывалось вдвое быстрее, чем на 60, и на 30 — вдвое медленнее.
+	// Игрок с другим монитором видел другой отклик, а отклик прицела —
+	// это ровно то, по чему судят о «шустрости» игры.
+	// 0.16 с на полное раскрытие: быстро, но не мгновенно.
+	const float OpenRate = GetWorld()->GetDeltaSeconds() / 0.16f;
 	if (bOnTarget)
 	{
-		CrosshairOpen = FMath::Min(1.f, CrosshairOpen + 0.06f);
+		CrosshairOpen = FMath::Min(1.f, CrosshairOpen + OpenRate);
 	}
 	else
 	{
-		CrosshairOpen = FMath::Max(0.f, CrosshairOpen - 0.06f);
+		CrosshairOpen = FMath::Max(0.f, CrosshairOpen - OpenRate);
 	}
 
 	if (CrosshairOpen > 0.01f)
