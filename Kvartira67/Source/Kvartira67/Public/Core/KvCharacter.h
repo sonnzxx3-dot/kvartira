@@ -99,6 +99,16 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BobAmplitude = 0.9f;
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BobFrequency = 8.2f;
 
+	/** Базовые и «панические» значения поля зрения. */
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BaseFov = 88.f;
+	/**
+	 * Насколько FOV сжимается при максимальном страхе, градусы.
+	 * Сужение поля зрения — самый честный физиологический признак
+	 * паники: в опасности взгляд «туннелится». Дешевле и убедительнее
+	 * любой пост-обработки, потому что меняет то, ЧТО видит игрок.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float FearFovNarrowing = 12.f;
+
 private:
 	AKvPlayerController* KvController = nullptr;
 

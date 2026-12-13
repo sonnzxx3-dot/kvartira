@@ -159,6 +159,20 @@ void AKvAtmosphere::Tick(float DeltaSeconds)
 		FPostProcessSettings& S = PostProcess->Settings;
 		S.VignetteIntensity = FMath::Lerp(0.50f, 0.78f, Dread);
 		S.FilmGrainIntensity = FMath::Lerp(0.13f, 0.26f, Dread);
+
+		// ХРОМАТИЧЕСКАЯ АБЕРРАЦИЯ от страха. Базовые 1.6 стоят в настройках
+		// насовсем; здесь она растёт до 3.4 при полной панике. Это самая
+		// читаемая примета «мне плохо» в кадре — края расходятся на цвета
+		// ровно в тот момент, когда страх подскакивает.
+		S.SceneFringeIntensity = FMath::Lerp(1.6f, 3.4f, Dread);
+
+		// Насыщенность падает: кровь отливает от лица, мир сереет.
+		// Без этого приём «страшно» держится только на звуке.
+		const float Desat = FMath::Lerp(0.90f, 0.62f, Dread);
+		S.ColorSaturation = FVector4(Desat, Desat, Desat * 1.02f, 1.f);
+
+		// Тени густеют: экспозиция уходит вниз, комната будто сжимается.
+		S.AutoExposureBias = FMath::Lerp(-0.6f, -1.15f, Dread);
 	}
 	if (Moon)
 	{
