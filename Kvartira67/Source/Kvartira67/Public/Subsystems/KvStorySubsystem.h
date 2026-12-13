@@ -106,6 +106,9 @@ public:
 
 	UPROPERTY() TWeakObjectPtr<AKvAtmosphere> Atmosphere;
 
+	/** Листок записки, который появляется на зеркале после глазка. */
+	UPROPERTY() TWeakObjectPtr<AActor> NoteActor;
+
 	/** Ссылка на HUD/игрока, чтобы не искать каждый кадр. */
 	UPROPERTY() TWeakObjectPtr<AKvCharacter> PlayerCharacter;
 
