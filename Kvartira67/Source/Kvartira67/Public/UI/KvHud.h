@@ -67,6 +67,8 @@ protected:
 	float SubtitleDuration = 0.f;
 	/** Курсив для «голоса» из-за стены: раньше флаг принимался и терялся. */
 	bool SubtitleItalic = false;
+	/** Раскрытие кольца прицела на цели: 0 — пусто, 1 — захват. */
+	float CrosshairOpen = 0.f;
 	float ToastTime = 0.f;
 	float ToastDuration = 0.f;
 	float ChapterTime = 0.f;
