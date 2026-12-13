@@ -50,6 +50,16 @@ echo.
 echo ============================================================
 echo  ПОСЛЕДНИЕ 60 СТРОК ЛОГА
 echo ============================================================
+REM Признак того, что лог читали во время сборки или сборка оборвалась.
+findstr /c:"All processes queued" /c:"Compiling C++ source code" "%LOG%" >nul
+if not errorlevel 1 (
+  echo.
+  echo   ВНИМАНИЕ: лог заканчивается на этапе компиляции.
+  echo   Значит он НЕПОЛНЫЙ: либо сборка ещё шла, когда его открыли,
+  echo   либо она была прервана.
+  echo   Нужно запустить BUILD_NOW.bat и ДОЖДАТЬСЯ конца.
+  echo.
+)
 powershell -NoProfile -Command "Get-Content -LiteralPath '%LOG%' -Tail 60"
 
 echo.
