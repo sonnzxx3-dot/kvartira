@@ -383,7 +383,10 @@ void AKvApartmentBuilder::BuildApartment()
 	Lamp(TEXT("Lamp_Living"),     FVector(4.4f, 3.4f, 1.95f),    70.f, 4.8f, 2700.f, false, false);
 	Lamp(TEXT("Lamp_Stair"),      FVector(1.0f, 15.4f, 2.6f),   160.f, 7.0f, 3000.f, false, true);
 	// «Луна» в окнах: холодные пятна на полу спальни и кухни
-	Lamp(TEXT("Moon_Bedroom"),    FVector(2.45f, 13.15f, 1.9f),  38.f, 3.4f, 8200.f, false, false);
+	// Луна бьёт ОТ окна: спальня — окно на X=6.2, Y 11.0..12.4.
+	// Раньше свет стоял на (2.45, 13.15) — в дальнем углу у двери, то есть
+	// пятно «из окна» висело там, где окна нет.
+	Lamp(TEXT("Moon_Bedroom"),    FVector(5.60f, 11.70f, 1.9f),  38.f, 3.4f, 8200.f, false, false);
 	Lamp(TEXT("Moon_Kitchen"),    FVector(5.7f, 7.6f, 1.9f),     32.f, 3.2f, 8200.f, false, false);
 
 	// ---------- плафоны: маленький кубик под потолком, из которого идёт свет
