@@ -69,6 +69,8 @@ protected:
 	bool SubtitleItalic = false;
 	/** Раскрытие кольца прицела на цели: 0 — пусто, 1 — захват. */
 	float CrosshairOpen = 0.f;
+	/** Прозрачность подсказки E: сглаживает мигание при ведении прицела. */
+	float PromptAlpha = 0.f;
 	float ToastTime = 0.f;
 	float ToastDuration = 0.f;
 	float ChapterTime = 0.f;
