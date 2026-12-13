@@ -12,6 +12,10 @@
 #include "Components/PointLightComponent.h"
 
 #include "Engine/World.h"
+// AActor::StaticClass() для лампы в щели — явно, а не через цепочку
+// Character.h → Pawn.h → Actor.h: транзитивные include ломаются при
+// любой перестановке в движке.
+#include "GameFramework/Actor.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -62,6 +66,18 @@ void UKvStorySubsystem::ResetStory()
 		W->GetTimerManager().ClearTimer(MirrorLineTimer);
 		W->GetTimerManager().ClearTimer(NoteSpawnTimer);
 		W->GetTimerManager().ClearTimer(DoorWarnTimer);
+		W->GetTimerManager().ClearTimer(DoorGapTimer);
+		// Свет в щели: актор-держатель лампы уничтожаем целиком. Просто
+		// погасить недостаточно — при следующем сюжете SetDoorGapGlow увидел
+		// бы «уже 0» и не стал бы ничего делать, а лампа осталась бы жить
+		// в подъезде новой игры.
+		if (DoorGapActor)
+		{
+			DoorGapActor->Destroy();
+			DoorGapActor = nullptr;
+			DoorGapLight = nullptr;
+		}
+		DoorGapGlow = -1.f;
 		W->GetTimerManager().ClearTimer(EndingDelayTimer);
 		W->GetTimerManager().ClearTimer(FigureHideTimer);
 	}
@@ -537,6 +553,15 @@ void UKvStorySubsystem::DoKnock()
 		{
 			HS->SetFear(0.7f);
 		}
+
+		// Свет в щели: по ту сторону кто-то стоит. Сначала вспыхивает,
+		// через секунду гаснет — шаги удаляются. Это и есть SetDoorGapGlow,
+		// который до сих пор был пустой заглушкой.
+		SetDoorGapGlow(1.f);
+		GetWorld()->GetTimerManager().SetTimer(DoorGapTimer, [this]()
+		{
+			SetDoorGapGlow(0.f);
+		}, 2.4f, false);
 	}, 6.2f, false);
 
 	if (Creature.IsValid())
@@ -750,7 +775,46 @@ void UKvStorySubsystem::ClearHudPrompt()
 
 void UKvStorySubsystem::SetDoorGapGlow(float Alpha)
 {
-	(void)Alpha;
+	const float A = FMath::Clamp(Alpha, 0.f, 1.f);
+
+	// Ничего не изменилось — не трогаем сцену. Функцию могут звать из Tick.
+	if (FMath::IsNearlyEqual(A, DoorGapGlow, 0.01f)) return;
+	DoorGapGlow = A;
+
+	UWorld* W = GetWorld();
+	if (!W) return;
+
+	// Лампа создаётся один раз и потом только меняет яркость: спавн
+	// актора каждый кадр был бы убийством производительности.
+	if (!DoorGapActor)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		// Щель входной двери: порог на Y≈0.02, немного ниже уровня глаз.
+		DoorGapActor = W->SpawnActor<AActor>(AActor::StaticClass(),
+			FVector(-330.f, 25.f, 12.f), FRotator::ZeroRotator, P);
+		if (DoorGapActor)
+		{
+			UPointLightComponent* L = NewObject<UPointLightComponent>(DoorGapActor, TEXT("DoorGapLight"));
+			L->SetupAttachment(DoorGapActor->GetRootComponent());
+			L->RegisterComponent();
+			L->SetIntensity(0.f);
+			L->SetAttenuationRadius(220.f);
+			L->SetLightColor(FLinearColor(1.f, 0.82f, 0.55f));   // лампа в подъезде
+			L->SetCastShadows(false);                             // свет из-под двери
+			L->SetMobility(EComponentMobility::Movable);
+			DoorGapLight = L;
+
+			DoorGapActor->SetActorHiddenInGame(true);             // сам актор не рисуется
+		}
+	}
+
+	if (DoorGapLight)
+	{
+		// 0 — потушено, 1 — по ту сторону стоит кто-то с лампой
+		DoorGapLight->SetIntensity(A * 900.f);
+		DoorGapLight->SetVisibility(A > 0.01f);
+	}
 }
 
 void UKvStorySubsystem::OnRitualNoteRead()

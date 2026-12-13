@@ -53,7 +53,11 @@ public:
 	UFUNCTION(BlueprintCallable) void ShowHudPrompt(const FText& Text);
 	UFUNCTION(BlueprintCallable) void ClearHudPrompt();
 
-	/** Кто-то трогает ручку входной двери изнутри — свет в щели. */
+	/**
+	 * Свет в щели под входной дверью: 0 — темно, 1 — по ту сторону стоит
+	 * кто-то с лампой. Раньше функция была пустой заглушкой с (void)Alpha,
+	 * то есть весь эффект «кто-то пришёл» не существовал.
+	 */
 	UFUNCTION(BlueprintCallable) void SetDoorGapGlow(float Alpha);
 
 	UFUNCTION(BlueprintCallable) void AddTask(FName Id, const FText& Text);
@@ -167,8 +171,15 @@ private:
 	FTimerHandle MirrorLineTimer;    // вторая реплика зеркала
 	FTimerHandle NoteSpawnTimer;     // появление записки
 	FTimerHandle DoorWarnTimer;      // «дверь в спальню ещё открыта»
+	FTimerHandle DoorGapTimer;       // свет в щели под входной дверью гаснет
 	FTimerHandle EndingDelayTimer;   // карточка концовки
 	FTimerHandle FigureHideTimer;    // фигура в коридоре исчезает
+
+	/** Лампа в щели под входной дверью. Создаётся лениво, при первом
+	 *  ненулевом Alpha: до этого в подъезде темно и свет не нужен. */
+	UPROPERTY() class UPointLightComponent* DoorGapLight = nullptr;
+	UPROPERTY() class AActor* DoorGapActor = nullptr;
+	float DoorGapGlow = -1.f;        // -1 = «ещё не выставляли»
 
 	// одноразовые зоны
 	bool bHallEntered = false;
