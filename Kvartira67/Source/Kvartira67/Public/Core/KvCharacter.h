@@ -72,6 +72,13 @@ protected:
 	 */
 	void UpdateCameraMotion(float DeltaSeconds);
 
+	/**
+	 * Шаги. Считаются в Tick от реальной скорости, а не в MoveForward/
+	 * MoveRight: при диагонали вызывались оба, бюджет тратился вдвое
+	 * быстрее и шаг звучал чаще, чем шёл герой.
+	 */
+	void UpdateFootsteps(float DeltaSeconds);
+
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira") UCameraComponent* Camera = nullptr;
 
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float WalkSpeed = 160.f;
