@@ -135,6 +135,8 @@ protected:
 	float PeepholeAmount = 0.f;
 
 	bool bJournalVisible = false;
+	/** Плавность журнала: панель вспыхивала и пропадала одним кадром. */
+	float JournalAlpha = 0.f;
 	bool bEndingShown = false;
 	EKvEnding EndingKind = EKvEnding::None;
 
