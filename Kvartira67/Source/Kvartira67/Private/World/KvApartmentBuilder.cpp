@@ -204,12 +204,21 @@ AKvInteractableActor* AKvApartmentBuilder::Prop(const FString& Name, const FVect
 #endif
 	P->StoryTag = Tag;
 	P->PromptText = FText::FromString(Prompt);
+
+	// Зеркало — крупное: 6 x 60 x 90 см. Раньше ВСЕ пропсы (и зеркало, и часы,
+	// и выключатель) получали один куб 6x22x22 с материалом двери. Зеркало
+	// выглядело как деревянный кружок на стене — игрок не понимал, что это
+	// зеркало, и не смотрел в него.
+	const bool bIsMirror = Tag.ToString().StartsWith(TEXT("mirror"));
+	const FVector Size = bIsMirror
+		? FVector(0.06f, 0.60f, 0.90f)
+		: FVector(0.06f, 0.22f, 0.22f);
+
 	if (UStaticMesh* Cube = GetCubeMesh())
 	{
-		// 6 x 22 x 22 см: часы, выключатель, записка — мелкий предмет на стене
 		P->Mesh->SetStaticMesh(Cube);
-		P->Mesh->SetRelativeScale3D(FVector(0.06f, 0.22f, 0.22f));
-		UMaterialInterface* Mat = UKvProcMaterials::Get(EKvPalette::Door);
+		P->Mesh->SetRelativeScale3D(Size);
+		UMaterialInterface* Mat = UKvProcMaterials::Get(bIsMirror ? EKvPalette::Mirror : EKvPalette::Door);
 		if (Mat) P->Mesh->SetMaterial(0, Mat);
 	}
 	return P;

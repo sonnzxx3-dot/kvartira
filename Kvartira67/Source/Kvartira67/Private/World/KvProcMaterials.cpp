@@ -260,6 +260,7 @@ UMaterialInterface* UKvProcMaterials::TryLoadContentMaterial(EKvPalette Palette)
 	case EKvPalette::Door:         Name = TEXT("M_Door"); break;
 	case EKvPalette::DoorEntrance: Name = TEXT("M_DoorEntrance"); break;
 	case EKvPalette::Ceiling:      Name = TEXT("M_Ceiling"); break;
+	case EKvPalette::Mirror:       Name = TEXT("M_Mirror"); break;
 	}
 	if (!Name) return nullptr;
 
@@ -307,6 +308,9 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EKvPalette Palette)
 	case EKvPalette::Door:         Tint = FLinearColor(0.28f, 0.20f, 0.13f); break;
 	case EKvPalette::DoorEntrance: Tint = FLinearColor(0.20f, 0.14f, 0.10f); break;
 	case EKvPalette::Ceiling:      Tint = FLinearColor(0.72f, 0.70f, 0.64f); break;
+	// Зеркало: холодное, почти чёрное стекло. Единственный «металлический»
+	// оттенок в палитре — на фоне тёплых обоев читается сразу.
+	case EKvPalette::Mirror:       Tint = FLinearColor(0.10f, 0.12f, 0.14f); break;
 	}
 
 	MID->SetVectorParameterValue(FName("Color"), Tint);
@@ -329,6 +333,9 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EKvPalette Palette)
 	case EKvPalette::Door:         BaseColor = FColor(96, 70, 46);    DarkColor = FColor(70, 50, 32);     LightColor = FColor(124, 96, 66);   Kind = 1; break;
 	case EKvPalette::DoorEntrance: BaseColor = FColor(72, 50, 36);    DarkColor = FColor(52, 36, 26);     LightColor = FColor(96, 70, 50);    Kind = 4; break;
 	case EKvPalette::Ceiling:      BaseColor = FColor(200, 196, 186); DarkColor = FColor(176, 172, 162);  LightColor = FColor(220, 216, 208); Kind = 4; break;
+	// Зеркало: почти чёрное стекло с узким светлым бликом. Без своей ветки оно
+	// брало бетон и выглядело шершавым куском стены, а не зеркалом.
+	case EKvPalette::Mirror:       BaseColor = FColor(26, 30, 34);    DarkColor = FColor(14, 16, 20);    LightColor = FColor(70, 78, 86);    Kind = 4; break;
 	}
 
 	if (UTexture2D* Tex = MakeTexture(256, BaseColor, DarkColor, LightColor, Kind, static_cast<int32>(Palette) + 17))
