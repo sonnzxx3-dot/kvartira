@@ -295,12 +295,22 @@ void AKvApartmentBuilder::BuildApartment()
 	WallN(2.f, 5.6f, 2.f, 6.f); WallN(2.f, 6.f, 2.f, 10.6f); WallN(2.f, 11.4f, 2.f, 13.5f);
 	WallN(0.f, 13.5f, 0.45f, 13.5f); WallN(1.35f, 13.5f, 2.f, 13.5f);
 	// кухня
+	// ЗАПЛАТКА: зал кончается на X=5, кухня начинается на X=2 по Y. Участок
+	// Y=4.5 от X=5 до X=6 оставался открытым наружу — зал «проваливался» в пустоту.
+	WallN(5.f, 4.5f, 6.f, 4.5f);
 	WallN(6.f, 4.5f, 6.f, 6.4f); WallN(6.f, 8.6f, 6.f, 9.5f); WallN(2.f, 9.5f, 6.f, 9.5f);
 	// спальня
+	// ЗАПЛАТКА: кухня/спальня начинаются по Y=9.5, а коридор (X=0..2) тянется
+	// дальше на север. Участок Y=9.5 от X=0 до X=2 — сплошная дыра на улицу.
+	WallN(0.f, 9.5f, 2.f, 9.5f);
 	WallN(6.2f, 9.5f, 6.2f, 11.0f); WallN(6.2f, 12.4f, 6.2f, 13.5f); WallN(2.f, 13.5f, 6.2f, 13.5f);
 	// ванная и кладовка
 	WallN(-2.6f, 6.f, 0.f, 6.f); WallN(-2.6f, 9.6f, 0.f, 9.6f);
 	WallN(-2.6f, 6.f, -2.6f, 9.6f); WallN(-2.6f, 9.6f, -2.6f, 12.6f); WallN(-2.6f, 12.6f, 0.f, 12.6f);
+	// ЗАПЛАТКА: кладовка кончается на (0, 12.6), а входная стена идёт по Y=13.5.
+	// Без этого участка оставалась дыра 0.9 м в внешний мир — через неё игрок
+	// видел пустоту за квартирой с самого начала (старт в спальне, рядом).
+	WallN(0.f, 12.6f, 0.f, 13.5f);
 	// лестничная клетка: две полные высоты
 	WallN(-1.5f, 13.5f, -1.5f, 18.f, 5.2f);
 	WallN(3.5f, 13.5f, 3.5f, 18.f, 5.2f);
@@ -342,6 +352,82 @@ void AKvApartmentBuilder::BuildApartment()
 			Box(FString(H.Name), FVector(H.X, H.Y, H.Z), FVector(0.28f, 0.28f, 0.10f),
 				UKvProcMaterials::Get(EKvPalette::Ceiling));
 		}
+	}
+
+	// ---------- мебель
+	// Всё из тех же кубов: без единого ассета, но комната перестаёт быть
+	// коробкой и читается как жилая. Мебель стоит у стен, не перекрывая
+	// проходы и не заслоняя точки интерактива.
+	{
+		UMaterialInterface* Wood  = UKvProcMaterials::Get(EKvPalette::Door);
+		UMaterialInterface* Soft  = UKvProcMaterials::Get(EKvPalette::WallBedroom);
+		UMaterialInterface* Fabric= UKvProcMaterials::Get(EKvPalette::WallKitchen);
+
+		// --- зал: диван, кресло, столик, ковёр, шкаф
+		Box(TEXT("Sofa_Base"),   FVector(2.4f, 0.55f, 0.22f), FVector(2.2f, 0.85f, 0.44f), Soft);
+		Box(TEXT("Sofa_Back"),   FVector(2.4f, 0.20f, 0.62f), FVector(2.2f, 0.22f, 0.80f), Soft);
+		Box(TEXT("Sofa_ArmL"),   FVector(1.35f, 0.55f, 0.50f), FVector(0.20f, 0.85f, 0.56f), Soft);
+		Box(TEXT("Sofa_ArmR"),   FVector(3.45f, 0.55f, 0.50f), FVector(0.20f, 0.85f, 0.56f), Soft);
+		Box(TEXT("Armchair"),    FVector(4.35f, 2.1f, 0.22f), FVector(0.85f, 0.85f, 0.44f), Fabric);
+		Box(TEXT("Armchair_Bk"), FVector(4.55f, 2.1f, 0.60f), FVector(0.22f, 0.85f, 0.76f), Fabric);
+		Box(TEXT("CoffeeTable"), FVector(2.6f, 2.0f, 0.20f), FVector(1.3f, 0.65f, 0.06f), Wood);
+		Box(TEXT("CoffeeLeg_1"), FVector(2.05f, 1.75f, 0.10f), FVector(0.07f, 0.07f, 0.20f), Wood);
+		Box(TEXT("CoffeeLeg_2"), FVector(3.15f, 1.75f, 0.10f), FVector(0.07f, 0.07f, 0.20f), Wood);
+		Box(TEXT("CoffeeLeg_3"), FVector(2.05f, 2.25f, 0.10f), FVector(0.07f, 0.07f, 0.20f), Wood);
+		Box(TEXT("CoffeeLeg_4"), FVector(3.15f, 2.25f, 0.10f), FVector(0.07f, 0.07f, 0.20f), Wood);
+		Box(TEXT("Rug_Living"),  FVector(2.7f, 2.3f, 0.012f), FVector(2.6f, 1.8f, 0.02f), Fabric);
+		Box(TEXT("Wardrobe"),    FVector(0.45f, 2.4f, 1.0f), FVector(0.6f, 1.5f, 2.0f), Wood);
+		Box(TEXT("Bookshelf"),   FVector(4.7f, 1.0f, 0.9f), FVector(0.35f, 1.6f, 1.8f), Wood);
+
+		// --- спальня: кровать, тумбы, шкаф, ковёр
+		Box(TEXT("Bed_Base"),    FVector(4.3f, 12.45f, 0.25f), FVector(1.6f, 1.9f, 0.50f), Wood);
+		Box(TEXT("Bed_Mattress"),FVector(4.3f, 12.45f, 0.56f), FVector(1.52f, 1.82f, 0.22f), Soft);
+		Box(TEXT("Bed_Pillow"),  FVector(4.3f, 13.15f, 0.72f), FVector(1.1f, 0.40f, 0.16f), Fabric);
+		Box(TEXT("Bed_Headboard"), FVector(4.3f, 13.28f, 0.75f), FVector(1.7f, 0.10f, 1.10f), Wood);
+		Box(TEXT("Nightstand_L"),FVector(3.25f, 13.05f, 0.28f), FVector(0.5f, 0.45f, 0.56f), Wood);
+		Box(TEXT("Nightstand_R"),FVector(5.35f, 13.05f, 0.28f), FVector(0.5f, 0.45f, 0.56f), Wood);
+		Box(TEXT("BedroomWardrobe"), FVector(2.35f, 12.5f, 1.05f), FVector(0.6f, 1.5f, 2.1f), Wood);
+		Box(TEXT("Rug_Bedroom"), FVector(4.3f, 10.6f, 0.012f), FVector(2.4f, 1.5f, 0.02f), Fabric);
+
+		// --- кухня: гарнитур, стол, стулья, холодильник, раковина
+		Box(TEXT("KitchenRun"),  FVector(3.97f, 5.35f, 0.42f), FVector(3.9f, 0.60f, 0.84f), Wood);
+		Box(TEXT("KitchenTop"),  FVector(3.97f, 5.35f, 0.88f), FVector(3.96f, 0.64f, 0.06f), Soft);
+		Box(TEXT("KitchenUpper"),FVector(3.97f, 4.92f, 2.05f), FVector(3.9f, 0.34f, 0.70f), Wood);
+		Box(TEXT("Sink"),        FVector(3.0f, 5.35f, 0.905f), FVector(0.55f, 0.42f, 0.04f), Fabric);
+		Box(TEXT("Fridge"),      FVector(5.6f, 5.2f, 0.85f), FVector(0.66f, 0.68f, 1.70f), Soft);
+		Box(TEXT("KitchenTable"),FVector(4.2f, 7.6f, 0.72f), FVector(1.2f, 0.9f, 0.06f), Wood);
+		Box(TEXT("TableLeg_1"),  FVector(3.68f, 7.22f, 0.36f), FVector(0.07f, 0.07f, 0.72f), Wood);
+		Box(TEXT("TableLeg_2"),  FVector(4.72f, 7.22f, 0.36f), FVector(0.07f, 0.07f, 0.72f), Wood);
+		Box(TEXT("TableLeg_3"),  FVector(3.68f, 7.98f, 0.36f), FVector(0.07f, 0.07f, 0.72f), Wood);
+		Box(TEXT("TableLeg_4"),  FVector(4.72f, 7.98f, 0.36f), FVector(0.07f, 0.07f, 0.72f), Wood);
+		Box(TEXT("Chair_1"),     FVector(4.2f, 6.85f, 0.44f), FVector(0.42f, 0.42f, 0.05f), Wood);
+		Box(TEXT("Chair_1_Back"),FVector(4.2f, 6.66f, 0.72f), FVector(0.42f, 0.06f, 0.52f), Wood);
+		Box(TEXT("Chair_2"),     FVector(4.2f, 8.35f, 0.44f), FVector(0.42f, 0.42f, 0.05f), Wood);
+		Box(TEXT("Chair_2_Back"),FVector(4.2f, 8.54f, 0.72f), FVector(0.42f, 0.06f, 0.52f), Wood);
+		// две чашки на столе — та самая деталь из сценария
+		Box(TEXT("Cup_1"),       FVector(3.95f, 7.5f, 0.78f), FVector(0.09f, 0.09f, 0.10f), Soft);
+		Box(TEXT("Cup_2"),       FVector(4.45f, 7.72f, 0.78f), FVector(0.09f, 0.09f, 0.10f), Soft);
+
+		// --- коридор: вешалка, зеркало-подставка, комод
+		Box(TEXT("HallConsole"), FVector(0.42f, 8.2f, 0.40f), FVector(0.55f, 1.2f, 0.80f), Wood);
+		Box(TEXT("HallMirror"),  FVector(0.20f, 8.2f, 1.55f), FVector(0.06f, 0.75f, 1.10f), Fabric);
+		Box(TEXT("CoatRack"),    FVector(1.75f, 5.05f, 0.9f), FVector(0.12f, 0.12f, 1.8f), Wood);
+		Box(TEXT("CoatRack_Base"),FVector(1.75f, 5.05f, 0.02f), FVector(0.5f, 0.5f, 0.04f), Wood);
+
+		// --- ванная: ванна, раковина, унитаз
+		Box(TEXT("Bathtub"),     FVector(-1.9f, 8.6f, 0.28f), FVector(1.3f, 0.72f, 0.56f), Soft);
+		Box(TEXT("BathSink"),    FVector(-2.25f, 7.2f, 0.42f), FVector(0.55f, 0.45f, 0.84f), Soft);
+		Box(TEXT("Toilet"),      FVector(-0.45f, 6.6f, 0.22f), FVector(0.42f, 0.55f, 0.44f), Soft);
+
+		// --- подоконники и шторы на кухне и в спальне
+		Box(TEXT("KitchenCurtain"), FVector(6.05f, 7.5f, 1.55f), FVector(0.06f, 2.2f, 1.5f), Fabric);
+		Box(TEXT("BedroomCurtain"), FVector(6.12f, 11.7f, 1.55f), FVector(0.06f, 2.2f, 1.5f), Fabric);
+
+		// --- лестничная клетка: перила, почтовые ящики, лампа
+		Box(TEXT("StairRail"),   FVector(3.35f, 15.6f, 1.0f), FVector(0.07f, 4.6f, 0.07f), Wood);
+		Box(TEXT("Mailbox_1"),   FVector(-1.35f, 14.3f, 1.45f), FVector(0.18f, 0.34f, 0.26f), Soft);
+		Box(TEXT("Mailbox_2"),   FVector(-1.35f, 14.75f, 1.45f), FVector(0.18f, 0.34f, 0.26f), Soft);
+		Box(TEXT("Mailbox_3"),   FVector(-1.35f, 15.2f, 1.45f), FVector(0.18f, 0.34f, 0.26f), Soft);
 	}
 
 	// ---------- интерактив

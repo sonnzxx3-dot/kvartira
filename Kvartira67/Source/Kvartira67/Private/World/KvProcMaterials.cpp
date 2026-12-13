@@ -4,6 +4,12 @@
 #include "Engine/Texture.h"
 #include "Engine/Texture2D.h"
 #include "Serialization/BulkData.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
+#include "MaterialShared.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/UObjectGlobals.h"
@@ -42,6 +48,84 @@ namespace
 			static_cast<uint8>(FMath::Lerp(A.B, B.B, T)),
 			255);
 	}
+}
+
+UMaterial* UKvProcMaterials::MakeBaseMaterial()
+{
+	// Свой материал: TextureSampleParameter2D(BaseColorTexture) * VertexColor -> BaseColor.
+	//
+	// Зачем: /Engine/BasicShapes/BasicShapeMaterial имеет ТОЛЬКО параметры Color и
+	// Roughness. Параметра текстуры у него нет, поэтому SetTextureParameterValue
+	// молча ничего не делал и стены оставались плоским пластиком без обоев.
+	//
+	// ВАЖНО: сборка выражения через ExpressionCollection + BaseColor.Expression —
+	// единственный работающий способ в UE 5.1+. Просто присвоить BaseColor.Expression
+	// недостаточно: выражение обязано быть в коллекции, иначе компилятор шейдера
+	// ругается «Texture() без GetReferencedTexture» и материал выходит пустым.
+	//
+	// Собираем один раз: повторная компиляция шейдера на каждый вызов была бы
+	// катастрофой для загрузки.
+	static UMaterial* Cached = nullptr;
+	static bool bTried = false;
+	if (bTried) return Cached;
+	bTried = true;
+
+#if WITH_EDITOR
+	UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_KvBase"));
+	if (!Mat) return nullptr;
+
+	Mat->SetShadingModel(MSM_DefaultLit);
+	Mat->TwoSided = false;
+
+	UTexture2D* White = LoadObject<UTexture2D>(nullptr,
+		TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+
+	UMaterialExpressionTextureSampleParameter2D* Tex =
+		NewObject<UMaterialExpressionTextureSampleParameter2D>(Mat);
+	Tex->ParameterName = TEXT("BaseColorTexture");
+	Tex->Texture = White;
+	Tex->MaterialExpressionEditorX = -600;
+
+	// Тон по палитре: цвет приходит из MID в Color, умножаем текстуру на него.
+	UMaterialExpressionVectorParameter* Tint =
+		NewObject<UMaterialExpressionVectorParameter>(Mat);
+	Tint->ParameterName = TEXT("Color");
+	Tint->DefaultValue = FLinearColor::White;
+	Tint->MaterialExpressionEditorX = -600;
+	Tint->MaterialExpressionEditorY = 200;
+
+	UMaterialExpressionScalarParameter* Rough = NewObject<UMaterialExpressionScalarParameter>(Mat);
+	Rough->ParameterName = TEXT("Roughness");
+	Rough->DefaultValue = 0.92f;
+	Rough->MaterialExpressionEditorX = -600;
+	Rough->MaterialExpressionEditorY = 360;
+
+	UMaterialExpressionMultiply* Mul = NewObject<UMaterialExpressionMultiply>(Mat);
+	Mul->MaterialExpressionEditorX = -250;
+
+	UMaterialEditorOnlyData* Ed = Mat->GetEditorOnlyData();
+	if (!Ed) return nullptr;
+
+	// Порядок обязателен: сначала в коллекцию, потом соединения.
+	Ed->ExpressionCollection.AddExpression(Tex);
+	Ed->ExpressionCollection.AddExpression(Tint);
+	Ed->ExpressionCollection.AddExpression(Rough);
+	Ed->ExpressionCollection.AddExpression(Mul);
+
+	Mul->A.Connect(0, Tex);
+	Mul->B.Connect(0, Tint);
+	Ed->BaseColor.Connect(0, Mul);
+	Ed->Roughness.Connect(0, Rough);
+
+	Mat->PostEditChange();
+
+	Cached = Mat;
+	return Cached;
+#else
+	// В упакованной игре шейдер в рантайме не собрать — материала быть не может.
+	// Возвращаем nullptr, вызывающий код возьмёт BasicShapeMaterial с параметром Color.
+	return nullptr;
+#endif
 }
 
 UTexture2D* UKvProcMaterials::MakeSolid(const FColor& C)
@@ -185,8 +269,11 @@ UMaterialInterface* UKvProcMaterials::TryLoadContentMaterial(EKvPalette Palette)
 
 UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EKvPalette Palette)
 {
-	// базовый материал движка с параметром цвета: /Engine/BasicShapes/BasicShapeMaterial
-	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	// ВАЖНО: раньше здесь брался /Engine/BasicShapes/BasicShapeMaterial.
+	// У него НЕТ параметров Color/BaseColor/BaseColorTexture — это голый серый
+	// пластик, поэтому все Set*ParameterValue уходили в пустоту и квартира
+	// выглядела серой. Теперь базовый материал собираем сами.
+	UMaterialInterface* Base = MakeBaseMaterial();
 	if (!Base) Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/DefaultMaterial.DefaultMaterial"));
 	if (!Base) return nullptr;
 

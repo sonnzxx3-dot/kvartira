@@ -4,6 +4,7 @@
 #include "UObject/Object.h"
 #include "KvProcMaterials.generated.h"
 
+class UMaterial;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UTexture2D;
@@ -45,6 +46,14 @@ public:
 	static UTexture2D* MakeTexture(int32 TexSize, const FColor& Base, const FColor& Dark, const FColor& Light, int32 Kind, int32 Seed);
 
 protected:
+	/**
+	 * Материал, собранный кодом: TextureSample(BaseColorTexture) * VertexColor
+	 * с Roughness=0.92. Свой, а не /Engine/BasicShapes/BasicShapeMaterial —
+	 * у того НЕТ ни параметра Color, ни параметра текстуры, поэтому все
+	 * SetVectorParameterValue/SetTextureParameterValue молча уходили в никуда
+	 * и квартира рисовалась серым пластиком.
+	 */
+	static UMaterial* MakeBaseMaterial();
 	static UMaterialInterface* TryLoadContentMaterial(EKvPalette Palette);
 	static UMaterialInstanceDynamic* MakeDynamic(EKvPalette Palette);
 	static UTexture2D* MakeSolid(const FColor& C);

@@ -17,6 +17,6 @@ class KVARTIRA67_API UKvApartmentSettings : public UDeveloperSettings
 public:
 	UPROPERTY(Config, EditAnywhere, Category = "Мир") bool bAutoBuildApartment = true;
 	UPROPERTY(Config, EditAnywhere, Category = "Мир") TSoftClassPtr<class AKvApartmentBuilder> BuilderClass;
-	UPROPERTY(Config, EditAnywhere, Category = "Мир") FVector PlayerStartLocation = FVector(415.f, 1110.f, 95.f);
+	UPROPERTY(Config, EditAnywhere, Category = "Мир") FVector PlayerStartLocation = FVector(360.f, 1005.f, 95.f);
 	UPROPERTY(Config, EditAnywhere, Category = "Мир") FRotator PlayerStartRotation = FRotator(0.f, -90.f, 0.f);
 };
