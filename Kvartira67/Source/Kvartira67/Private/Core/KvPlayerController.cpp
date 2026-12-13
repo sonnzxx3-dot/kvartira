@@ -285,8 +285,11 @@ void AKvPlayerController::StartOver()
 
 	if (AKvCharacter* Chr = GetKvCharacter())
 	{
+		// Обязательно ДО SetFrozen: EndFinalFall сам возвращает камеру из
+		// «финального падения» (иначе она остаётся заваленной набок навсегда).
+		Chr->EndFinalFall();
 		Chr->SetFrozen(false);
-		Chr->GetCamera()->bUsePawnControlRotation = true;
+		if (Chr->GetCamera()) Chr->GetCamera()->bUsePawnControlRotation = true;
 	}
 	if (AKvHud* H = GetKvHud())
 	{

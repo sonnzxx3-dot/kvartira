@@ -229,6 +229,24 @@ void AKvCharacter::StartFinalFall()
 	Camera->bUsePawnControlRotation = false;
 }
 
+void AKvCharacter::EndFinalFall()
+{
+	bFinalFall = false;
+	FinalFallStart = 0.f;
+	if (Camera)
+	{
+		Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
+		Camera->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));
+		Camera->bUsePawnControlRotation = true;
+	}
+	// оседающая камера успела прижать тело — возвращаем нормальную высоту
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->SetMovementMode(MOVE_Walking);
+	}
+	SetFrozen(false);
+}
+
 void AKvCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

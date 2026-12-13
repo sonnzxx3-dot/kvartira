@@ -32,6 +32,13 @@ public:
 	/** Кинематографичная «съезжающая» камера для финала. */
 	void StartFinalFall();
 
+	/**
+	 * Возврат камеры после концовки. StartFinalFall заваливает её набок и
+	 * оставляет bFinalFall = true НАВСЕГДА — без этого сброса после «Пройти
+	 * снова» игрок получал кривую камеру и не мог играть дальше.
+	 */
+	void EndFinalFall();
+
 	bool IsFrozen() const { return bFrozen; }
 	/** Игрок сейчас смотрит в глазок: E должна выводить, а не «искать цель». */
 	bool IsInPeepholeView() const { return bInPeepholeView; }
