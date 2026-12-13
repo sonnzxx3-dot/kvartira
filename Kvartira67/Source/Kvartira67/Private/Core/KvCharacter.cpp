@@ -1,4 +1,4 @@
-#include "Core/KvCharacter.h"
+﻿#include "Core/KvCharacter.h"
 #include "Core/KvPlayerController.h"
 #include "Subsystems/KvHorrorSubsystem.h"
 #include "Subsystems/KvStorySubsystem.h"
@@ -343,9 +343,25 @@ void AKvCharacter::Tick(float DeltaSeconds)
 		{
 			PeepBlend = FMath::Min(1.f, PeepBlend + DeltaSeconds / 0.45f);
 			const float T = FMath::SmoothStep(0.f, 1.f, PeepBlend);
-			Camera->SetWorldLocationAndRotation(
-				FMath::Lerp(PeepFromLoc, PeepTargetLoc, T),
-				FMath::Lerp(PeepFromRot, PeepTargetRot, T));
+			// Покомпонентно, а не FMath::Lerp(FRotator, FRotator, T).
+			// Две причины: такой Lerp требует глобального
+			// operator*(float, FRotator), которого может не оказаться в
+			// вашей версии движка (а ошибка сборки — худший исход), и он
+			// не идёт кратчайшим путём по углу: при переходе через 180°
+			// камера крутанулась бы назад, через полный оборот.
+			const FRotator Rot(
+				FMath::Lerp(PeepFromRot.Pitch, PeepTargetRot.Pitch, T),
+				FMath::LerpAngle(PeepFromRot.Yaw, PeepTargetRot.Yaw, T),
+				FMath::LerpAngle(PeepFromRot.Roll, PeepTargetRot.Roll, T));
+
+			// VInterpTo здесь не годится: он зависит от DeltaSeconds и
+			// скорость «плавала» бы с FPS. Поэтому явный lerp по T.
+			const FVector Loc(
+				FMath::Lerp(PeepFromLoc.X, PeepTargetLoc.X, T),
+				FMath::Lerp(PeepFromLoc.Y, PeepTargetLoc.Y, T),
+				FMath::Lerp(PeepFromLoc.Z, PeepTargetLoc.Z, T));
+
+			Camera->SetWorldLocationAndRotation(Loc, Rot);
 			Camera->FieldOfView = FMath::Lerp(PeepFromFov, PeepTargetFov, T);
 			if (PeepBlend >= 1.f)
 			{
