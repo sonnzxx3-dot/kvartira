@@ -92,6 +92,12 @@ void AKvPeepholeActor::PullBack()
 		if (AKvCharacter* Chr = Cast<AKvCharacter>(PC->GetPawn()))
 		{
 			Chr->ExitPeepholeView();
+			// Закрытие тоже должно щёлкнуть: раньше глазок звучал только на
+			// открытии, и возврат камеры проходил в полной тишине.
+			if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+			{
+				HS->PlayPeepholeOn();
+			}
 			if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
 			{
 				Story->ClosePeephole();
