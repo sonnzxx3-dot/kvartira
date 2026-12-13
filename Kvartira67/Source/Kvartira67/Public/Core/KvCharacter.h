@@ -8,6 +8,7 @@ class UCameraComponent;
 class USpringArmComponent;
 class UCharacterMovementComponent;
 class AKvPlayerController;
+class AKvCreature;
 
 /**
  * Герой. Первое лицо, медленный шаг, дыхание и наклон корпуса.
@@ -165,6 +166,30 @@ private:
 	float LookRoll = 0.f;
 	/** Текущий сглаженный крен камеры, градусы. */
 	float CamRoll = 0.f;
+
+	/**
+	 * Дрожь присутствия. Фигура не просто стоит в коридоре: когда она
+	 * в кадре и близко, камера начинает мелко дрожать, а сердце
+	 * подскакивает. Раньше её появление было чисто визуальным событием —
+	 * ни телесной реакции, ни изменения управления.
+	 */
+	float PresenceTremor = 0.f;
+	void UpdatePresenceTremor(float DeltaSeconds);
+	/** Счётчик до следующего поиска фигуры (раз в 0.25 с, не каждый кадр). */
+	float TremorScan = 0.f;
+	/**
+	 * Смещение дрожи присутствия, см. НЕ пишется в камеру сама:
+	 * складывается в единственную запись позиции в UpdateCameraMotion.
+	 * Второй SetRelativeLocation за кадр затирает дыхание и хедбоб —
+	 * в этом проекте такая ошибка уже была.
+	 */
+	float PresenceOffsetX = 0.f;
+	float PresenceOffsetZ = 0.f;
+	/**
+	 * Найденная фигура. Полем, а НЕ static внутри функции: static живёт
+	 * дольше мира, и после рестарта указывал бы на актора прошлой сессии.
+	 */
+	TWeakObjectPtr<AKvCreature> TremorCreature;
 
 	FVector PeepFromLoc;
 	FRotator PeepFromRot;

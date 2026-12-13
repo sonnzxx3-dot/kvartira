@@ -10,6 +10,8 @@
 #include "Components/InputComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
+#include "EngineUtils.h"                    // TActorIterator
+#include "Horror/KvCreature.h"              // дрожь присутствия
 
 AKvCharacter::AKvCharacter()
 {
@@ -376,10 +378,13 @@ void AKvCharacter::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// Дрожь присутствия — ДО камеры: она только выставляет смещение,
+	// а применяется оно в единственной записи позиции ниже.
+	UpdatePresenceTremor(DeltaSeconds);
 	UpdateCameraMotion(DeltaSeconds);
 	UpdateFootsteps(DeltaSeconds);
-	// Разгон шага — ПОСЛЕДНИМ, после всех return выше: во время падения
-	// и глазка герой не должен разгоняться вообще.
+	// Разгон шага — ПОСЛЕДНИМ: во время падения и глазка герой не
+	// должен разгоняться вообще.
 	UpdateMoveSpeed(DeltaSeconds);
 }
 
@@ -403,6 +408,79 @@ void AKvCharacter::UpdateFootsteps(float DeltaSeconds)
 	// даёт вдвое больший расход бюджета, то есть вдвое частый шаг.
 	const float Norm = FMath::Clamp(Speed / FMath::Max(WalkSpeed, 1.f), 0.f, 2.f);
 	HS->RegisterFootstep(Norm * DeltaSeconds);
+}
+
+void AKvCharacter::UpdatePresenceTremor(float DeltaSeconds)
+{
+	if (!Camera) return;
+
+	// Ищем фигуру раз в несколько кадров, а не каждый: каст по акторам
+	// в Tick — это то, чего в медленной хоррор-игре быть не должно.
+	TremorScan -= DeltaSeconds;
+	if (TremorScan <= 0.f)
+	{
+		TremorScan = 0.25f;
+		TremorCreature = nullptr;
+		if (UWorld* W = GetWorld())
+		{
+			for (TActorIterator<AKvCreature> It(W); It; ++It)
+			{
+				if (It->IsManifested()) { TremorCreature = *It; break; }
+			}
+		}
+	}
+
+	float Target = 0.f;
+	if (AKvCreature* C = TremorCreature.Get())
+	{
+		const FVector Eye = Camera->GetComponentLocation();
+		const FVector To = C->GetActorLocation() - Eye;
+		const float Dist = To.Size();
+
+		// «В кадре» — конус примерно 60°: дрожь включается только когда
+		// игрок её действительно видит, иначе это выглядело бы как
+		// случайные толчки управления.
+		const float Dot = FVector::DotProduct(To.GetSafeNormal(), Camera->GetForwardVector());
+		const bool bInView = Dot > 0.5f;
+
+		if (bInView && Dist < 900.f)
+		{
+			// Ближе 9 м: от 0 на 9 м до 1 на 2 м. Не 1 в упор — чтобы
+			// на самом близком расстоянии не трясло как при ударе.
+			Target = FMath::Clamp((900.f - Dist) / 700.f, 0.f, 1.f);
+		}
+	}
+
+	PresenceTremor = FMath::FInterpTo(PresenceTremor, Target, DeltaSeconds, 2.5f);
+	if (PresenceTremor <= 0.01f)
+	{
+		PresenceOffsetX = 0.f;
+		PresenceOffsetZ = 0.f;
+		return;
+	}
+
+	// Мелкая дрожь 4 Гц, амплитуда до 0.35 см: это на грани восприятия,
+	// и именно поэтому работает — мозг ловит её как «руки трясутся»,
+	// а не как «камеру трясут».
+	//
+	// Смещение НЕ пишется в камеру здесь. Оно возвращается полями и
+	// складывается в единственную запись позиции в UpdateCameraMotion.
+	// Второй SetRelativeLocation за кадр затирает дыхание и хедбоб —
+	// ровно эта ошибка уже была в проекте, комментарий о ней до сих
+	// пор висит в UpdateCameraMotion.
+	const float P = GetWorld()->GetTimeSeconds();
+	PresenceOffsetX = FMath::Sin(P * 24.f) * PresenceTremor * 0.35f;
+	PresenceOffsetZ = FMath::Sin(P * 31.f + 2.1f) * PresenceTremor * 0.30f;
+
+	// И сердце — вверх. Фигура в кадре это адреналин, а не просто
+	// ещё одна текстура.
+	if (PresenceTremor > 0.35f)
+	{
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			HS->ModifyHeartRate(DeltaSeconds * 0.35f * PresenceTremor);
+		}
+	}
 }
 
 void AKvCharacter::UpdateMoveSpeed(float DeltaSeconds)
@@ -492,10 +570,12 @@ void AKvCharacter::UpdateCameraMotion(float DeltaSeconds)
 	LookRoll = 0.f;
 	CamRoll = FMath::FInterpTo(CamRoll, RollTarget, DeltaSeconds, 12.f);
 
+	// Дрожь присутствия считается в UpdatePresenceTremor, но прибавляется
+	// ЗДЕСЬ — единственной записью за кадр.
 	Camera->SetRelativeLocation(FVector(
-		ShakeX,
+		ShakeX + PresenceOffsetX,
 		BobY + ShakeY,
-		BaseCameraZ + BreathOffsetZ + BobZ + ShakeZ));
+		BaseCameraZ + BreathOffsetZ + BobZ + ShakeZ + PresenceOffsetZ));
 
 	// Наклон ПИШЕТСЯ В CONTROL ROTATION, а не в камеру.
 	// Это принципиально: при bUsePawnControlRotation камера каждый кадр
