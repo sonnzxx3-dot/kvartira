@@ -52,6 +52,30 @@ UMaterialInterface* AKvApartmentBuilder::LoadMaterialByName(const TCHAR* Name, U
 {
 	if (Fallback) return Fallback;
 
+	// Сначала — настоящий ассет из проекта. README обещает, что материалы
+	// кладутся в Content/Materials и билдер их подхватит, но эта функция
+	// их даже не искала: сразу отдавала процедурную палитру. Теперь ищет,
+	// с кэшем, чтобы не дёргать LoadObject на каждый куб геометрии.
+	if (Name)
+	{
+		static TMap<FString, UMaterialInterface*> Cache;
+		const FString Key(Name);
+		if (UMaterialInterface** Hit = Cache.Find(Key))
+		{
+			// Ключ есть: либо ассет, либо заведомый промах (nullptr).
+			// В обоих случаях LoadObject больше не нужен — идём в палитру.
+			if (*Hit) return *Hit;
+		}
+		else
+		{
+			const FString Path = FString::Printf(TEXT("/Game/Materials/%s.%s"), Name, Name);
+			UMaterialInterface* Loaded = LoadObject<UMaterialInterface>(nullptr, *Path);
+			// Запоминаем и промах: иначе LoadObject пробовался бы на каждый куб.
+			Cache.Add(Key, Loaded);
+			if (Loaded) return Loaded;
+		}
+	}
+
 	// сопоставляем имя материала с палитрой процедурных
 	struct FMap { const TCHAR* Name; EKvPalette Pal; };
 	static const FMap Map[] = {
