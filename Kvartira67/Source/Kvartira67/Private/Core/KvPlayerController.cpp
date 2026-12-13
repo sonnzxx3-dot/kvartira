@@ -160,18 +160,27 @@ void AKvPlayerController::UpdateFocus()
 		const float Dot = FVector::DotProduct(To.GetSafeNormal(), Fwd);
 		if (Dot < InteractConeDot) continue;
 
-		// Видимость: без этой проверки через стену можно было открыть дверь
-		// из соседней комнаты и «прочитать» записку в спальне из коридора.
-		// Трассируем только к тем, кто в конусе — обычно это 1–2 актора.
-		if (Dot < 0.995f)
+		// Видимость проверяем ВСЕГДА. Раньше стояло «if (Dot < 0.995f)» —
+		// то есть когда объект почти точно по центру взгляда, трасса
+		// пропускалась. А это ровно тот случай, когда герой стоит вплотную
+		// к стене: дверь соседней комнаты попадала в 5.7° и открывалась
+		// насквозь. Экономия одного рейкаста не стоит дырявых стен.
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(KvInteractVis), false, Chr);
+		Params.AddIgnoredActor(A);
+		Params.bReturnPhysicalMaterial = false;
+
+		// Трассируем в точку взаимодействия, но разрешаем лучу недолетать
+		// на толщину объекта. Дверь рисует полотно толщиной 8 см, а точка
+		// взаимодействия у неё — на ручке: без допуска луч упирался в
+		// собственное полотно двери и возвращал «стену» вместо двери.
+		const float Skin = FMath::Max(12.f, A->GetSimpleCollisionRadius() * 0.6f);
+		const FVector Dir = (Target - Eye).GetSafeNormal();
+		const FVector TraceTo = Target - Dir * FMath::Min(Skin, Dist * 0.5f);
+
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, TraceTo, ECC_Visibility, Params))
 		{
-			FHitResult Hit;
-			FCollisionQueryParams Params(SCENE_QUERY_STAT(KvInteractVis), false, Chr);
-			Params.AddIgnoredActor(A);
-			if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Target, ECC_Visibility, Params))
-			{
-				continue;   // между глазом и объектом что-то есть — стена
-			}
+			continue;   // между глазом и объектом что-то есть — стена
 		}
 
 		const float Score = Dot - Dist * 0.01f;
