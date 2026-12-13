@@ -196,11 +196,28 @@ void AKvCharacter::EnterPeepholeView(const FVector& EyeLocation, const FRotator&
 
 void AKvCharacter::ExitPeepholeView()
 {
+	if (!bInPeepholeView) return;
+
+	// Порядок важен. Сначала возвращаем тело на место, где игрок стоял до
+	// глазка, — иначе он остаётся с камерой у двери, а капсула в спальне.
+	SetActorTransform(PrePeepholeTransform, false, nullptr, ETeleportType::TeleportPhysics);
+
 	Camera->FieldOfView = PrePeepholeFov;
-	Camera->bUsePawnControlRotation = true;
-	bInPeepholeView = false;
+	// ВАЖНО: сначала относительная позиция, потом bUsePawnControlRotation.
+	// Если включить управление раньше, контроллер перетрёт смещение камеры
+	// в тот же кадр, и камера останется висеть у двери.
 	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
+	Camera->bUsePawnControlRotation = true;
+
+	bInPeepholeView = false;
 	SetFrozen(false);
+
+	// Возвращаем взгляд туда, куда игрок смотрел до глазка: иначе камера
+	// останется повёрнутой в сторону лестничной клетки.
+	if (AController* C = GetController())
+	{
+		C->SetControlRotation(FRotator(-4.f, PrePeepholeTransform.Rotator().Yaw, 0.f));
+	}
 }
 
 void AKvCharacter::StartFinalFall()
