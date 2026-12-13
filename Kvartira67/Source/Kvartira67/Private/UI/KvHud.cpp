@@ -194,10 +194,63 @@ void AKvHud::DrawPause()
 
 void AKvHud::DrawCrosshair()
 {
+	if (!Canvas) return;
+
 	const float CX = Canvas->ClipX * 0.5f;
 	const float CY = Canvas->ClipY * 0.5f;
-	const float A = PromptText.IsEmpty() ? 0.20f : 0.55f;
-	DrawRect(FLinearColor(0.92f, 0.88f, 0.78f, A), CX - 2.f, CY - 2.f, 4.f, 4.f);
+	const bool bOnTarget = !PromptText.IsEmpty();
+
+	// Точка в центре: на пустом месте еле видна, на цели — ярче.
+	const float DotA = bOnTarget ? 0.90f : 0.18f;
+	DrawRect(FLinearColor(0.92f, 0.88f, 0.78f, DotA), CX - 1.5f, CY - 1.5f, 3.f, 3.f);
+
+	// Кольцо захвата. Прицел, который никак не реагирует на то, что под
+	// ним, — половина проблемы «не понимаю, можно ли тут нажать». Кольцо
+	// раскрывается и светлеет на интерактивном объекте.
+	//
+	// AHUD::DrawRect умеет только прямоугольники, поэтому окружность
+	// собирается из 20 коротких штрихов по кругу. Дёшево и без шрифтовых
+	// глифов, которые могли бы не найтись в сборке.
+	if (bOnTarget)
+	{
+		CrosshairOpen = FMath::Min(1.f, CrosshairOpen + 0.06f);
+	}
+	else
+	{
+		CrosshairOpen = FMath::Max(0.f, CrosshairOpen - 0.06f);
+	}
+
+	if (CrosshairOpen > 0.01f)
+	{
+		const int32 Segments = 20;
+		const float Radius = FMath::Lerp(4.f, 11.f, CrosshairOpen);
+		const float Alpha = 0.42f * CrosshairOpen;
+		const FLinearColor C(0.90f, 0.82f, 0.62f, Alpha);
+
+		for (int32 i = 0; i < Segments; ++i)
+		{
+			// 2*PI, а не TWO_PI: в 5.8 эта константа помечена deprecated, и на
+			// ней ловится предупреждение сборки. PI в проекте уже используется.
+			const float Ang = (2.f * PI / Segments) * i;
+			const float SX = CX + FMath::Cos(Ang) * Radius;
+			const float SY = CY + FMath::Sin(Ang) * Radius;
+			DrawRect(C, SX - 1.f, SY - 1.f, 2.f, 2.f);
+		}
+	}
+
+	// Тонкие «усики» по сторонам — классика жанра, читается в темноте
+	// лучше любого другого прицела.
+	if (bOnTarget)
+	{
+		const float Gap = 8.f;
+		const float Len = 5.f;
+		const float A = 0.5f * CrosshairOpen;
+		const FLinearColor C(0.90f, 0.82f, 0.62f, A);
+		DrawRect(C, CX - Gap - Len, CY - 1.f, Len, 2.f);
+		DrawRect(C, CX + Gap,      CY - 1.f, Len, 2.f);
+		DrawRect(C, CX - 1.f, CY - Gap - Len, 2.f, Len);
+		DrawRect(C, CX - 1.f, CY + Gap,      2.f, Len);
+	}
 }
 
 void AKvHud::DrawClock()
