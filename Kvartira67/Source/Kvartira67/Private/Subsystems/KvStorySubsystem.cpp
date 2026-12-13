@@ -296,8 +296,6 @@ void UKvStorySubsystem::TickZoneTriggers(float DeltaSeconds, const FVector& Play
 	{
 		RitualGazeTime = FMath::Max(0.f, RitualGazeTime - DeltaSeconds * 0.5f);
 	}
-
-	(void)DeltaSeconds;
 }
 
 void UKvStorySubsystem::TickRitual(float DeltaSeconds, const FVector& EyeLocation, const FVector& EyeForward)

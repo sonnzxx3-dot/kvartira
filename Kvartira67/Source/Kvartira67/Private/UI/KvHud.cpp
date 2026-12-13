@@ -167,7 +167,13 @@ void AKvHud::DrawPause()
 	const float CX = Canvas->ClipX * 0.5f;
 	const float CY = Canvas->ClipY * 0.5f;
 
-	DrawCentered(TEXT("ПАУЗА"), CY - 120.f, FLinearColor(0.94f, 0.90f, 0.80f, 1.f), FontBig, 1.8f);
+	// Блок посадки считаем от РЕАЛЬНОЙ высоты: заголовок + 6 строк = 240 px.
+	// При окне высотой 400 CY-120 давал заголовок в 80 px от верха, а
+	// список уезжал за нижний край. Теперь блок центрируется целиком.
+	const float BlockH = 240.f;
+	const float Top = FMath::Max(24.f, CY - BlockH * 0.5f);
+
+	DrawCentered(TEXT("ПАУЗА"), Top, FLinearColor(0.94f, 0.90f, 0.80f, 1.f), FontBig, 1.8f);
 
 	// Управление: игрок не всегда помнит, что нажимал
 	static const TCHAR* Lines[] = {
@@ -178,7 +184,7 @@ void AKvHud::DrawPause()
 		TEXT("M — звук"),
 		TEXT("Esc — продолжить"),
 	};
-	float Y = CY - 40.f;
+	float Y = Top + 80.f;
 	for (const TCHAR* L : Lines)
 	{
 		DrawCentered(L, Y, FLinearColor(0.80f, 0.76f, 0.68f, 0.95f), FontSmall, 1.f);
@@ -215,8 +221,12 @@ void AKvHud::DrawSubtitleBlock()
 {
 	if (SubtitleText.IsEmpty()) return;
 
+	// Масштаб субтитра задаётся здесь один раз и используется и в переносе,
+	// и в отрисовке. Раньше перенос шёл с 1.0, а рисовалось 1.15 — строки
+	// были на 15% шире, чем считал WrapText, и на узком окне уезжали за край.
+	const float SubScale = 1.15f;
 	const float MaxW = FMath::Min(820.f, Canvas->ClipX * 0.78f);
-	const FString S = WrapText(SubtitleText.ToString(), MaxW, 1.f);
+	const FString S = WrapText(SubtitleText.ToString(), MaxW, SubScale);
 
 	// Блок прижат ко НИЗУ, а не к проценту высоты: при маленьком окне
 	// (900x500, оконный режим) Y=80% + две строки уезжали за край экрана.
@@ -229,7 +239,7 @@ void AKvHud::DrawSubtitleBlock()
 	const float CX = Canvas->ClipX * 0.5f;
 	const float Y = FMath::Max(Canvas->ClipY * 0.62f, Canvas->ClipY - 96.f - BlockH);
 
-	DrawWrappedText(S, CX, Y, MaxW, FLinearColor(0.93f, 0.90f, 0.84f, 1.f), 1.15f, true, SubtitleItalic);
+	DrawWrappedText(S, CX, Y, MaxW, FLinearColor(0.93f, 0.90f, 0.84f, 1.f), SubScale, true, SubtitleItalic);
 }
 
 void AKvHud::DrawPromptBlock()
@@ -257,26 +267,42 @@ void AKvHud::DrawJournal()
 	const float X = Canvas->ClipX - W - 40.f;
 	const float Y = 60.f;
 
-	// Высота панели считается по ВИДИМЫМ задачам: раньше бралось общее число,
-	// и если задача скрыта (bHidden), внизу висела пустая полоса.
-	int32 VisibleCount = 0;
-	for (const FKvTask& T : Story->GetTasks())
-	{
-		if (!T.bHidden) ++VisibleCount;
-	}
+	// Строки задач переносятся, а не уезжают за панель.
+	// «Закрыть дверь спальни и смотреть в зеркало» при шрифте 0.95 — это
+	// 295 px при доступных 324: впритык, и любой шрифт шире штатного
+	// выносил хвост за край панели. Теперь ширина общая с WrapText.
+	const float InnerW = W - 36.f;
+	const float LineH = 26.f;
 
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.72f), X, Y, W, 56.f + VisibleCount * 26.f + 16.f);
-	DrawText(TEXT("ЗАПИСИ"), Brass, X + 20.f, Y + 14.f, FontSmall, 0.95f);
-
-	float LY = Y + 46.f;
+	// Строки собираем ОДИН раз: текст, цвет и отступ продолжения.
+	TArray<FString> RowText;
+	TArray<FLinearColor> RowColor;
 	for (const FKvTask& T : Story->GetTasks())
 	{
 		if (T.bHidden) continue;
-		const FLinearColor C = T.bDone ? Dim : Ink;
+
 		const TCHAR* Bullet = T.bDone ? TEXT("×") : TEXT("◦");
-		const FString Line = FString::Printf(TEXT("%s %s"), Bullet, *T.Text.ToString());
-		DrawText(Line, C, X + 20.f, LY, FontSmall, 0.95f);
-		LY += 26.f;
+		const FString Raw = FString::Printf(TEXT("%s %s"), Bullet, *T.Text.ToString());
+		TArray<FString> Wrapped;
+		WrapText(Raw, InnerW, 0.95f).ParseIntoArray(Wrapped, TEXT("\n"), false);
+
+		for (int32 i = 0; i < Wrapped.Num(); ++i)
+		{
+			// Продолжение перенесённой строки выравниваем под текст, а не под маркер.
+			RowText.Add(i == 0 ? Wrapped[i] : FString::Printf(TEXT("    %s"), *Wrapped[i]));
+			RowColor.Add(T.bDone ? Dim : Ink);
+		}
+	}
+
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.72f), X, Y, W,
+		56.f + FMath::Max(1, RowText.Num()) * LineH + 16.f);
+	DrawText(TEXT("ЗАПИСИ"), Brass, X + 20.f, Y + 14.f, FontSmall, 0.95f);
+
+	float LY = Y + 46.f;
+	for (int32 i = 0; i < RowText.Num(); ++i)
+	{
+		DrawText(RowText[i], RowColor[i], X + 20.f, LY, FontSmall, 0.95f);
+		LY += LineH;
 	}
 }
 
@@ -339,8 +365,13 @@ void AKvHud::DrawEnding()
 		LY += 26.f;
 	}
 
-	DrawCentered(TEXT("Enter — пройти снова      Esc — выход"), CY + 190.f, FLinearColor(0.55f, 0.50f, 0.40f, 0.85f), FontSmall, 0.95f);
-	DrawCentered(TEXT("Вертикальный срез на Unreal Engine 5.8. Полная игра — дальше."), CY + 226.f, FLinearColor(0.36f, 0.33f, 0.27f, 0.8f), FontSmall, 0.85f);
+	// Подсказки прижимаем к НИЗУ экрана, а не к центру: при окне 900x500
+	// CY+226 = 476 при высоте 500 — текст упирался в самый край и обрезался.
+	// Теперь гарантированно 26 и 58 px от низа.
+	DrawCentered(TEXT("Enter — пройти снова      Esc — выход"),
+		Canvas->ClipY - 58.f, FLinearColor(0.55f, 0.50f, 0.40f, 0.85f), FontSmall, 0.95f);
+	DrawCentered(TEXT("Вертикальный срез на Unreal Engine 5.8. Полная игра — дальше."),
+		Canvas->ClipY - 26.f, FLinearColor(0.36f, 0.33f, 0.27f, 0.8f), FontSmall, 0.85f);
 }
 
 void AKvHud::DrawCentered(const FString& Text, float Y, const FLinearColor& Color, class UFont* Font, float Scale)
@@ -361,7 +392,21 @@ void AKvHud::DrawWrappedText(const FString& Text, float X, float Y, float MaxWid
 		float XL = 0.f, YL = 0.f;
 		Canvas->StrLen(FontSmall, L, XL, YL);
 
-		const float W = XL * Scale;
+		// Страховка: WrapText считает ширину по средней ширине символа, а в
+		// шрифте есть «Ш», «Ж» и «—». Если строка всё-таки не влезла в
+		// MaxWidth, поджимаем её масштаб. Раньше MaxWidth принимался и
+		// выбрасывался через (void) — длинная строка просто уезжала за край.
+		float S = Scale;
+		if (MaxWidth > 0.f && XL > 0.01f)
+		{
+			// Нижняя граница 0.75: лучше слегка выйти за край, чем отдать
+			// игроку нечитаемую строку. Поджатие на 15–25% глаз не видит,
+			// а на 50% — уже видит и считает багом вёрстки.
+			const float Fit = FMath::Max(0.75f, MaxWidth / XL);
+			if (Fit < S) S = Fit;
+		}
+
+		const float W = XL * S;
 		const float LX = bCenter ? X - W * 0.5f : X;
 
 		if (bItalic)
@@ -369,7 +414,7 @@ void AKvHud::DrawWrappedText(const FString& Text, float X, float Y, float MaxWid
 			// FCanvasTextItem умеет курсив через Style, у старого AHUD::DrawText
 			// такого параметра нет вовсе — поэтому раньше флаг молча терялся.
 			FCanvasTextItem Item(FVector2D(LX, LY), FText::FromString(L), FontSmall, Color);
-			Item.Scale = FVector2D(Scale, Scale);
+			Item.Scale = FVector2D(S, S);
 			Item.bCentreX = false;
 			Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.85f));
 			Item.Style = EFontDrawStyle::Italic;
@@ -377,17 +422,19 @@ void AKvHud::DrawWrappedText(const FString& Text, float X, float Y, float MaxWid
 		}
 		else
 		{
-			DrawText(L, Color, LX, LY, FontSmall, Scale);
+			DrawText(L, Color, LX, LY, FontSmall, S);
 		}
-		LY += (YL + 6.f) * Scale;
+		LY += (YL + 6.f) * S;
 	}
-	(void)MaxWidth;
 }
 
 FString AKvHud::WrapText(const FString& In, float MaxWidth, float Scale) const
 {
-	(void)Scale;
-	const int32 MaxChars = FMath::Max(18, FMath::FloorToInt(MaxWidth / 7.4f));
+	// Ширина одного символа МАСШТАБИРУЕТСЯ вместе со шрифтом. Раньше Scale
+	// был заглушкой, и перенос считался всегда под множитель 1.0: текст,
+	// нарисованный в 1.15, вылезал за MaxWidth примерно на 15%.
+	const float CharW = 7.4f * FMath::Max(0.1f, Scale);
+	const int32 MaxChars = FMath::Max(6, FMath::FloorToInt(MaxWidth / CharW));
 	TArray<FString> Words;
 	In.ParseIntoArray(Words, TEXT(" "), true);
 
