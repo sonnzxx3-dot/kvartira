@@ -525,7 +525,14 @@ void UKvHorrorSubsystem::UpdateMix()
 				HeartFade = 0.f;
 				HeartComp->Stop();
 				HeartComp = nullptr;
-				return;
+				// НЕ return. Здесь стоял выход из функции, и он перескакивал
+				// через обновление громкости дыхания ниже: стоило сердцу
+				// затихнуть, как дыхание замирало на значении, которое
+				// было в тот момент, и больше не реагировало на страх
+				// до следующего испуга. Ровно та же ошибка, что уже была
+				// с HeartRate — «звук есть, но не живёт».
+				// Дальше по функции идёт только обновление BreathComp,
+				// HeartComp уже nullptr и обёрнут в if.
 			}
 		}
 		else
@@ -535,7 +542,17 @@ void UKvHorrorSubsystem::UpdateMix()
 
 		const float Gain = FMath::Clamp(Fear * 0.55f, 0.f, 0.7f) * HeartFade;
 		HeartComp->SetVolumeMultiplier(Gain);
-		const float Pitch = FMath::Lerp(0.92f, 1.22f, HeartRate);
+		// ПУЛЬС ДОЛЖЕН ЗАВИСЕТЬ ОТ УЖАСА, А НЕ ТОЛЬКО ОТ БЕГА.
+		// HeartRate поднимает лишь ModifyHeartRate, а он вызывается
+		// единственный раз — из бега в KvCharacter. То есть на 100%
+		// страха, когда за дверью стоит фигура, сердце стучало с той же
+		// частотой, что и на пороге 22%. Внешне это «сердце есть»,
+		// по ощущениям — не бьётся.
+		//
+		// Берём максимум из бега и страха: бег по-прежнему разгоняет,
+		// но и чистый страх разгоняет тоже.
+		const float Drive = FMath::Clamp(FMath::Max(HeartRate, Fear * 1.15f), 0.f, 1.0f);
+		const float Pitch = FMath::Lerp(0.92f, 1.30f, Drive);
 		HeartComp->SetPitchMultiplier(Pitch);
 	}
 	if (BreathComp)
