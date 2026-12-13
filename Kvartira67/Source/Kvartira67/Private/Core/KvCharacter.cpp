@@ -227,6 +227,25 @@ void AKvCharacter::ExitPeepholeView()
 	bPeepReturning = true;
 }
 
+void AKvCharacter::AbortPeepholeView()
+{
+	bPeepBlending = false;
+	bPeepReturning = false;
+	PeepBlend = 1.f;
+
+	if (!bInPeepholeView) return;
+
+	bInPeepholeView = false;
+	if (Camera)
+	{
+		Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
+		Camera->bUsePawnControlRotation = true;
+	}
+	// SetFrozen снимаем здесь же: если рестарт прервётся исключением,
+	// игрок не останется парализованным навсегда.
+	SetFrozen(false);
+}
+
 void AKvCharacter::FinishPeepholeReturn()
 {
 	if (!Camera) return;

@@ -30,6 +30,13 @@ public:
 	UFUNCTION(BlueprintCallable) void LookIn(AKvCharacter* Who);
 	UFUNCTION(BlueprintCallable) bool IsLooking() const { return bLooking; }
 	UFUNCTION(BlueprintCallable) void PullBack();
+
+	/**
+	 * Мгновенно закрыть глазок, БЕЗ обратного перелёта камеры.
+	 * Нужно только при рестарте: там героя сразу телепортирует в спальню,
+	 * и плавный перелёт превратился бы в двойной рывок.
+	 */
+	UFUNCTION(BlueprintCallable) void ForceClose();
 	UFUNCTION(BlueprintPure) float GetPeepholeFov() const;
 
 	/** Точка глаза снаружи двери, где появляется фигура. */
