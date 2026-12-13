@@ -46,6 +46,8 @@ protected:
 	void DrawJournal();
 	void DrawPeepholeMask();
 	void DrawEnding();
+	/** Экран паузы: без него Esc просто замораживал картинку без единой надписи. */
+	void DrawPause();
 	void DrawToast();
 	void DrawChapter();
 

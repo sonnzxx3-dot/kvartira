@@ -328,10 +328,14 @@ void AKvPlayerController::TogglePause()
 	UGameplayStatics::SetGamePaused(this, bNow);
 	SetShowMouseCursor(bNow);
 
+	// ВАЖНО: здесь был FInputModeUIOnly. Он забирает клавиатуру у персонажа,
+	// и Esc переставал доходить — игра оставалась на паузе НАВСЕГДА, лечилась
+	// только выходом. GameAndUI оставляет клавиши игре.
 	if (bNow)
 	{
-		FInputModeUIOnly Mode;
+		FInputModeGameAndUI Mode;
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		Mode.SetHideCursorDuringCapture(false);
 		SetInputMode(Mode);
 	}
 	else

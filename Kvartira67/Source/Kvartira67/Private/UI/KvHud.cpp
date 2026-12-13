@@ -131,6 +131,14 @@ void AKvHud::DrawHUD()
 		return;
 	}
 
+	// Пауза: игра заморожена, и без надписи это выглядит как зависание.
+	// Раньше Esc ставил SetGamePaused(true) и НИЧЕГО не рисовал.
+	if (PlayerOwner && UGameplayStatics::IsGamePaused(this))
+	{
+		DrawPause();
+		return;
+	}
+
 	DrawPeepholeMask();
 
 	if (PeepholeAmount < 0.9f)
@@ -142,6 +150,35 @@ void AKvHud::DrawHUD()
 		DrawPromptBlock();
 		DrawToast();
 		if (bJournalVisible) DrawJournal();
+	}
+}
+
+void AKvHud::DrawPause()
+{
+	if (!Canvas) return;
+
+	// Затемнение поверх замороженного кадра
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+
+	const float CX = Canvas->ClipX * 0.5f;
+	const float CY = Canvas->ClipY * 0.5f;
+
+	DrawCentered(TEXT("ПАУЗА"), CY - 120.f, FLinearColor(0.94f, 0.90f, 0.80f, 1.f), FontBig, 1.8f);
+
+	// Управление: игрок не всегда помнит, что нажимал
+	static const TCHAR* Lines[] = {
+		TEXT("W A S D — идти"),
+		TEXT("Мышь — смотреть"),
+		TEXT("E — взаимодействовать"),
+		TEXT("J — записи"),
+		TEXT("M — звук"),
+		TEXT("Esc — продолжить"),
+	};
+	float Y = CY - 40.f;
+	for (const TCHAR* L : Lines)
+	{
+		DrawCentered(L, Y, FLinearColor(0.80f, 0.76f, 0.68f, 0.95f), FontSmall, 1.f);
+		Y += 28.f;
 	}
 }
 
