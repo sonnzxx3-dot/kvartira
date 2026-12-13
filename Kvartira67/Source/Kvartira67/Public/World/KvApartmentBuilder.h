@@ -49,6 +49,14 @@ protected:
 	UMaterialInterface* LoadMaterialByName(const TCHAR* Name, UMaterialInterface* Fallback);
 
 	AActor* Box(const FString& Name, const FVector& CenterM, const FVector& SizeM, UMaterialInterface* Mat);
+
+	/**
+	 * Придаёт готовому объекту еле заметное движение (шторы, пламя, пар).
+	 * Врагает AKvSubtleMotion и прикрепляет к нему цель, чтобы не
+	 * пересчитывать трансформы вручную. Phase сдвигает качание — два
+	 * предмета рядом не должны двигаться в такт.
+	 */
+	void Sway(AActor* Target, float Degrees, float Frequency, float Phase);
 	void Wall(const FString& Name, float X1, float Y1, float X2, float Y2, float Height = 2.8f, float Thickness = 0.16f);
 	void Slab(const FString& Name, float X1, float Y1, float X2, float Y2, float Z, bool bCeiling, UMaterialInterface* Override = nullptr);
 
