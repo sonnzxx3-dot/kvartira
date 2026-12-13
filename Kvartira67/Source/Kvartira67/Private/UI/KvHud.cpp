@@ -461,13 +461,36 @@ void AKvHud::DrawPeepholeMask()
 	DrawRect(Black, 0.f, CY - R, CX - R, R * 2.f);
 	DrawRect(Black, CX + R, CY - R, Canvas->ClipX - (CX + R), R * 2.f);
 
-	// мягкая окантовка
-	for (int i = 0; i < 5; ++i)
+	// МЯГКАЯ ОКАНТОВКА: 26 колец с нарастающей непрозрачностью.
+	// Раньше было 5 горизонтальных штрихов — то есть граница круга
+	// состояла из пяти ступенек и читалась как лесенка. На глазке,
+	// где игрок смотрит в центр экрана несколько секунд, это заметно.
+	//
+	// Кольцо собирается из коротких прямоугольников по окружности
+	// (AHUD::DrawRect не умеет окружностей): 20 колец по 24 сегмента.
+	// 480 квадов — один батч Canvas (одинаковый тайл, отличаются только
+	// вершинные цвета), то есть один draw call.
+	for (int32 Ring = 0; Ring < 20; ++Ring)
 	{
-		const float RR = R - i * 7.f;
-		const FLinearColor C(0.f, 0.f, 0.f, A * (0.12f + i * 0.03f));
-		DrawRect(C, CX - RR, CY - RR, RR * 2.f, 1.f);
-		DrawRect(C, CX - RR, CY + RR, RR * 2.f, 1.f);
+		// от R+8 (полностью прозрачно) внутрь до R (полная заливка)
+		const float T = static_cast<float>(Ring) / 19.f;
+		const float RR = FMath::Lerp(R + 8.f, R, T);
+		const float RingA = A * (0.03f + T * 0.10f);
+		const FLinearColor C(0.f, 0.f, 0.f, FMath::Min(1.f, RingA));
+
+		const int32 Seg = 24;
+		const float Step = 2.f * PI / Seg;
+		// Длина дуги с запасом: соседние сегменты должны перекрываться,
+		// иначе между ними появятся просветы.
+		const float SegLen = FMath::Max(3.f, (2.f * PI * RR / Seg) * 1.9f);
+
+		for (int32 i = 0; i < Seg; ++i)
+		{
+			const float Ang = Step * i;
+			const float PX = CX + FMath::Cos(Ang) * RR;
+			const float PY = CY + FMath::Sin(Ang) * RR;
+			DrawRect(C, PX - SegLen * 0.5f, PY - SegLen * 0.5f, SegLen, SegLen);
+		}
 	}
 }
 
