@@ -48,6 +48,16 @@ protected:
 	bool bLeaning = false;
 	float Phase = 0.f;
 	float PresenceTime = 0.f;
+
+	/**
+	 * Материализация: 0 — полностью прозрачна, 1 — плотная.
+	 * Раньше фигура возникала переключением SetActorHiddenInGame(false)
+	 * в одном кадре — на ключевом моменте игры это читается как
+	 * «включили спрайт», а не как «оно появилось».
+	 */
+	float ManifestAlpha = 0.f;
+	/** За сколько секунд фигура набирает плотность. */
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") float ManifestDuration = 1.1f;
 	FRotator BaseRotation;
 	FTimerHandle PresenceTimer;
 };

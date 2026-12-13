@@ -124,6 +124,8 @@ void AKvCreature::AppearAt(const FVector& Location, const FRotator& Rotation)
 	bManifested = true;
 	PresenceTime = 0.f;
 	bLeaning = false;
+	// Начинаем с нуля плотности и растим в TickPresence.
+	ManifestAlpha = 0.f;
 	SetActorHiddenInGame(false);
 
 	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
@@ -140,6 +142,8 @@ void AKvCreature::Vanish()
 {
 	bManifested = false;
 	bLeaning = false;
+	ManifestAlpha = 0.f;
+	if (FigureRoot) FigureRoot->SetRelativeScale3D(FVector::OneVector);
 	SetActorHiddenInGame(true);
 }
 
@@ -186,6 +190,30 @@ void AKvCreature::TickPresence()
 	const float Dt = 1.f / 30.f;
 	PresenceTime += Dt;
 	Phase += Dt * IdleSwaySpeed;
+
+	// --- материализация ---
+	// Фигура «прорастает» из пола: масштаб по Z идёт от 0.12 к 1.0
+	// быстрее, чем поперечные оси, поэтому сначала появляется вытянутая
+	// тень, и только потом она обретает плечи. Это классический приём
+	// и он честно пугает, потому что силуэт «неправильный» дольше,
+	// чем длится сам испуг.
+	if (ManifestAlpha < 1.f)
+	{
+		ManifestAlpha = FMath::Min(1.f, ManifestAlpha + Dt / FMath::Max(0.05f, ManifestDuration));
+		const float T = ManifestAlpha;
+		// Z обгоняет XY: 0.12→1 при T^0.55, поперечные — при T^1.4
+		const float Sz = FMath::Lerp(0.12f, 1.f, FMath::Pow(T, 0.55f));
+		const float Sxy = FMath::Lerp(0.55f, 1.f, FMath::Pow(T, 1.4f));
+		if (FigureRoot)
+		{
+			FigureRoot->SetRelativeScale3D(FVector(Sxy, Sxy, Sz));
+		}
+	}
+	else if (FigureRoot && !FigureRoot->GetRelativeScale3D().Equals(FVector::OneVector))
+	{
+		// Точно в единицу — чтобы не осталось накопленной погрешности.
+		FigureRoot->SetRelativeScale3D(FVector::OneVector);
+	}
 
 	// Еле заметное покачивание: yaw и roll по 1°, не больше. Человек так не стоит,
 	// но и «качающийся манекен» здесь не нужен.
