@@ -172,7 +172,16 @@ void AKvHud::DrawHUD()
 	// секунды давал меню паузы на непроглядной черноте: DrawPause
 	// рисовался, а затемнение — нет.
 	UpdateStartFade(DT);
-	if (SubtitleTime > 0.f) { SubtitleTime -= DT; if (SubtitleTime <= 0.f) SubtitleText = FText::GetEmpty(); }
+	// Текст снимаем НЕ на нуле: иначе строка пропадала бы ровно в тот
+	// кадр, когда должна начать угасать, и фейд-аут в DrawSubtitleBlock
+	// не был бы виден никогда. Запас 0.05 с — на один кадр при 20 FPS.
+	if (!SubtitleText.IsEmpty())
+	{
+		SubtitleTime -= DT;
+		// Снимаем, как только стало невидимо (Out дошёл до 0 на нуле
+		// с небольшим запасом на кадр), а не держим невидимую строку.
+		if (SubtitleTime <= -0.05f) { SubtitleTime = 0.f; SubtitleText = FText::GetEmpty(); }
+	}
 	if (ToastTime > 0.f) { ToastTime -= DT; if (ToastTime <= 0.f) ToastText = FText::GetEmpty(); }
 	if (TaskDoneTime > 0.f) { TaskDoneTime -= DT; if (TaskDoneTime <= 0.f) TaskDoneText.Reset(); }
 	if (ChapterTime > 0.f) { ChapterTime -= DT; if (ChapterTime <= 0.f) ChapterTitle = FText::GetEmpty(); }
@@ -421,7 +430,25 @@ void AKvHud::DrawSubtitleBlock()
 	const float CX = Canvas->ClipX * 0.5f;
 	const float Y = FMath::Max(Canvas->ClipY * 0.62f, Canvas->ClipY - 96.f - BlockH);
 
-	DrawWrappedText(S, CX, Y, MaxW, FLinearColor(0.93f, 0.90f, 0.84f, 1.f), SubScale, true, SubtitleItalic);
+	// СУБТИТР БЫЛ ЕДИНСТВЕННЫМ ЭЛЕМЕНТОМ БЕЗ ПЕРЕХОДА.
+	// Тост, задача, глава и подсказка E уже проявлялись и угасали —
+	// а реплика, то есть самый важный текст в игре, включалась и
+	// выключалась одним кадром. На фоне плавного остального это
+	// читается как сбой отрисовки.
+	//
+	// Проявление 0.22 с, угасание 0.45 с. Угасание длиннее, потому что
+	// исчезновение текста глаз замечает хуже, чем появление: короткий
+	// выход выглядит как «строка пропала», длинный — как «договорил».
+	const float Elapsed = SubtitleDuration - SubtitleTime;
+	const float In = FMath::Clamp(Elapsed / 0.22f, 0.f, 1.f);
+	const float Out = FMath::Clamp(SubtitleTime / 0.45f, 0.f, 1.f);
+	const float A = FMath::SmoothStep(0.f, 1.f, FMath::Min(In, Out));
+
+	// И на два пикселя снизу вверх: движение читается как «реплика
+	// прозвучала», а не как «текст оказался на экране».
+	const float SlideY = Y + FMath::Lerp(6.f, 0.f, In);
+
+	DrawWrappedText(S, CX, SlideY, MaxW, FLinearColor(0.93f, 0.90f, 0.84f, A), SubScale, true, SubtitleItalic);
 }
 
 void AKvHud::DrawPromptBlock()
