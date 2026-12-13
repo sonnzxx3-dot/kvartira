@@ -86,6 +86,13 @@ void AKvHud::HideEndingCard()
 	EndingFade = 0.f;
 }
 
+void AKvHud::RestartStartFade()
+{
+	StartFade = 1.f;
+	StartFadeClock = 0.f;
+	bStartFadeActive = true;
+}
+
 void AKvHud::DrawHUD()
 {
 	Super::DrawHUD();
@@ -164,6 +171,31 @@ void AKvHud::DrawHUD()
 
 	DrawPeepholeMask();
 
+	// Начальное затемнение считаем ДО всего остального, но рисуем в самом
+	// конце, поверх интерфейса: иначе прицел и часы проступают сквозь
+	// черноту раньше самой комнаты.
+	if (bStartFadeActive)
+	{
+		StartFadeClock += DT;
+		const float FadeTime = 2.2f;                       // длительность проявления
+		const float Elapsed = StartFadeClock - StartFadeHold;
+		if (Elapsed >= FadeTime)
+		{
+			StartFade = 0.f;
+			bStartFadeActive = false;
+		}
+		else if (Elapsed > 0.f)
+		{
+			// SmoothStep, а не линейно: глаз читает линейное затухание
+			// как «щелчок лампы», а кривую — как «глаза привыкли».
+			StartFade = 1.f - FMath::SmoothStep(0.f, 1.f, Elapsed / FadeTime);
+		}
+		else
+		{
+			StartFade = 1.f;
+		}
+	}
+
 	if (PeepholeAmount < 0.9f)
 	{
 		DrawCrosshair();
@@ -174,6 +206,11 @@ void AKvHud::DrawHUD()
 		DrawToast();
 		DrawTaskDone();
 		if (bJournalVisible) DrawJournal();
+	}
+
+	if (StartFade > 0.001f)
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, StartFade), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
 	}
 }
 
