@@ -286,6 +286,11 @@ void UKvHorrorSubsystem::RegisterFootstep(float Strength)
 void UKvHorrorSubsystem::ModifyHeartRate(float Delta)
 {
 	HeartRate = FMath::Clamp(HeartRate + Delta, 0.18f, 1.25f);
+
+	// Отмечаем, что пульс «живой»: разгон от бега и от дрожи присутствия
+	// должен иметь обратный ход, иначе сердце один раз разогналось за
+	// всю игру и стучит учащённо в тихой спальне.
+	HeartRateHold = 1.2f;
 }
 
 void UKvHorrorSubsystem::SetFear(float NewFear)
@@ -447,6 +452,7 @@ void UKvHorrorSubsystem::ResetHorror()
 {
 	Fear = 0.f;
 	HeartRate = 0.22f;
+	HeartRateHold = 0.f;
 	// Огибающую обязательно в ноль: иначе новая игра начнётся с того,
 	// что сердце ещё дозвучивает от прошлого испуга.
 	HeartFade = 0.f;
@@ -476,6 +482,25 @@ void UKvHorrorSubsystem::ResetHorror()
 void UKvHorrorSubsystem::UpdateMix()
 {
 	if (bMuted) return;
+
+	// ПУЛЬС ДОЛЖЕН УСПОКАИВАТЬСЯ.
+	// HeartRate поднимался бегом и дрожью присутствия, но не опускался
+	// никогда: единственный сброс — ResetHorror при новой игре. То есть
+	// один раз побегав, игрок до конца прохождения ходил с учащённым
+	// сердцем, а на финале это уже не производило впечатления, потому
+	// что было нормой.
+	//
+	// Спад с задержкой 1.2 с: короткий отдых не должен мгновенно
+	// успокаивать, иначе перебежка между комнатами «обнуляла» испуг.
+	const float TickStep = 0.15f;                 // период этого таймера
+	if (HeartRateHold > 0.f)
+	{
+		HeartRateHold -= TickStep;
+	}
+	else
+	{
+		HeartRate = FMath::Max(0.22f, HeartRate - TickStep * 0.16f);
+	}
 
 	// Фон запускаем ЛЕНИВО, из первого же тика микшера. В Initialize()
 	// это делать нельзя: подсистема создаётся раньше, чем мир готов
