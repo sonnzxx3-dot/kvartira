@@ -172,16 +172,11 @@ void AKvHud::DrawHUD()
 	// секунды давал меню паузы на непроглядной черноте: DrawPause
 	// рисовался, а затемнение — нет.
 	UpdateStartFade(DT);
-	// Текст снимаем НЕ на нуле: иначе строка пропадала бы ровно в тот
-	// кадр, когда должна начать угасать, и фейд-аут в DrawSubtitleBlock
-	// не был бы виден никогда. Запас 0.05 с — на один кадр при 20 FPS.
-	if (!SubtitleText.IsEmpty())
-	{
-		SubtitleTime -= DT;
-		// Снимаем, как только стало невидимо (Out дошёл до 0 на нуле
-		// с небольшим запасом на кадр), а не держим невидимую строку.
-		if (SubtitleTime <= -0.05f) { SubtitleTime = 0.f; SubtitleText = FText::GetEmpty(); }
-	}
+	// Снятие на нуле — правильно и для плавного угасания: Out в
+	// DrawSubtitleBlock доходит до нуля ровно тогда же, когда таймер
+	// до нуля, то есть последний видимый кадр имеет почти нулевую
+	// альфу. Проверено расчётом по кадрам, а не на глаз.
+	if (SubtitleTime > 0.f) { SubtitleTime -= DT; if (SubtitleTime <= 0.f) SubtitleText = FText::GetEmpty(); }
 	if (ToastTime > 0.f) { ToastTime -= DT; if (ToastTime <= 0.f) ToastText = FText::GetEmpty(); }
 	if (TaskDoneTime > 0.f) { TaskDoneTime -= DT; if (TaskDoneTime <= 0.f) TaskDoneText.Reset(); }
 	if (ChapterTime > 0.f) { ChapterTime -= DT; if (ChapterTime <= 0.f) ChapterTitle = FText::GetEmpty(); }
