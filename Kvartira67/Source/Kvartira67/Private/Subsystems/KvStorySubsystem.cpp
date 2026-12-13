@@ -1,0 +1,647 @@
+﻿#include "Subsystems/KvStorySubsystem.h"
+#include "Subsystems/KvHorrorSubsystem.h"
+#include "Core/KvCharacter.h"
+#include "Core/KvPlayerController.h"
+#include "Horror/KvCreature.h"
+#include "UI/KvHud.h"
+#include "World/KvRoomVolume.h"
+
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
+#include "EngineUtils.h"
+
+namespace KvText
+{
+	static const FText ClockWrong = FText::FromString(TEXT("Часы показывают 23:67. Они идут. Но не вперёд."));
+	static const FText WakeLine  = FText::FromString(TEXT("Ты не помнишь, как здесь оказался."));
+	static const FText KnockLine = FText::FromString(TEXT("Стук. Три раза. Со стороны входной двери."));
+	static const FText PeepholeLine = FText::FromString(TEXT("Лестничная клетка. Лампа мигает."));
+	static const FText FigureLine = FText::FromString(TEXT("На площадке появился человек. Он смотрит прямо в глазок."));
+	static const FText NoteLine = FText::FromString(TEXT("«Погаси свет. Закрой дверь. Смотри». Почерк детский."));
+	static const FText MirrorLine = FText::FromString(TEXT("Ты смотришь в зеркало. Зеркало смотрит в ответ."));
+}
+
+void UKvStorySubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	ResetStory();
+}
+
+void UKvStorySubsystem::Deinitialize()
+{
+	Super::Deinitialize();
+}
+
+void UKvStorySubsystem::ResetStory()
+{
+	if (UWorld* W = GetWorld())
+	{
+		W->GetTimerManager().ClearTimer(KnockTimerA);
+		W->GetTimerManager().ClearTimer(KnockTimerB);
+		W->GetTimerManager().ClearTimer(ClockJitterTimer);
+		W->GetTimerManager().ClearTimer(FinalTimer);
+	}
+
+	Tasks.Reset();
+	Chapter = EKvChapter::Wake;
+	Ending = EKvEnding::None;
+	ClockMinutes = 23 * 60 + 47;
+	bClockJitter = false;
+	bJournalOpen = false;
+	bStoryStarted = false;
+	bPeepholeOpen = false;
+	bPeepholeArrived = false;
+	bHallFigure = false;
+	HallInTime = -1.f;
+	PeepholeOpenTime = -1.f;
+	RitualGazeTime = 0.f;
+	NoteCooldown = 0.f;
+	bHallEntered = false;
+	bKitchenEntered = false;
+	bBedroomEntered = false;
+	bBedroomEnteredFirstTime = false;
+	bWokeUp = bSawClock = bKnocked = bLookedThroughPeephole = false;
+	bNoteRead = bLightsOff = bBedroomDoorClosed = bRitualDone = false;
+	MirrorLookAccum = 0.f;
+	Fear = 0.f;
+}
+
+void UKvStorySubsystem::StartStory()
+{
+	if (bStoryStarted) return;
+	bStoryStarted = true;
+
+	if (UWorld* W = GetWorld())
+	{
+		if (APlayerController* PC = W->GetFirstPlayerController())
+		{
+			PlayerCharacter = Cast<AKvCharacter>(PC->GetPawn());
+		}
+	}
+
+	AddTask(TEXT("wake"), FText::FromString(TEXT("Встать с кровати")));
+	AddTask(TEXT("hall"), FText::FromString(TEXT("Выйти в коридор")));
+	AddTask(TEXT("clock"), FText::FromString(TEXT("Посмотреть на часы на кухне")));
+	AddTask(TEXT("knock"), FText::FromString(TEXT("Проверить, кто стучал")));
+	AddTask(TEXT("mirror"), FText::FromString(TEXT("Найти зеркало в спальне")));
+
+	SetClock(23 * 60 + 47);
+
+	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		HS->SetFear(0.12f);
+	}
+
+	// вступление: герой лежит, потом садится
+	if (UWorld* W = GetWorld())
+	{
+		FTimerHandle H;
+		W->GetTimerManager().SetTimer(H, [this]()
+		{
+			bWokeUp = true;
+			CompleteTask(TEXT("wake"));
+			ShowSubtitle(KvText::WakeLine, 5.2f);
+		}, 5.2f, false);
+	}
+}
+
+void UKvStorySubsystem::TickStory(float DeltaSeconds, const FVector& PlayerLocation, const FVector& EyeLocation, const FVector& EyeForward)
+{
+	if (!bStoryStarted) return;
+
+	TickClock(DeltaSeconds);
+	TickZoneTriggers(DeltaSeconds, PlayerLocation, EyeLocation, EyeForward);
+	TickRitual(DeltaSeconds, EyeLocation, EyeForward);
+
+	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		Fear = HS->GetFear();
+	}
+}
+
+void UKvStorySubsystem::TickClock(float DeltaSeconds)
+{
+	// Часы идут, но «застревают» на 23:67 — минуты не переваливают за час.
+	if (!bClockJitter)
+	{
+		return;
+	}
+
+	ClockMinutes = FMath::Min(ClockMinutes + FMath::RoundToInt(DeltaSeconds * 0.25f), 23 * 60 + 67);
+}
+
+void UKvStorySubsystem::TickZoneTriggers(float DeltaSeconds, const FVector& PlayerLocation, const FVector& EyeLocation, const FVector& EyeForward)
+{
+	const FName Room = GetRoomAt(PlayerLocation);
+
+	if (!bHallEntered && Room == TEXT("hall"))
+	{
+		bHallEntered = true;
+		CompleteTask(TEXT("hall"));
+		HallInTime = GetWorld()->GetTimeSeconds();
+		EnterHallBeat();
+	}
+
+	if (!bKitchenEntered && Room == TEXT("kitchen"))
+	{
+		bKitchenEntered = true;
+		EnterKitchenBeat();
+	}
+
+	if (!bBedroomEntered && Room == TEXT("bedroom"))
+	{
+		bBedroomEntered = true;
+		EnterBedroomBeat();
+	}
+
+	// У глазка: фигура «приходит» через 4.2 секунды и подходит ближе
+	if (bPeepholeOpen && bKnocked && !bPeepholeArrived && GetWorld()->GetTimeSeconds() > PeepholeOpenTime + 4.2f)
+	{
+		bPeepholeArrived = true;
+		if (Creature.IsValid()) Creature->SetVisibleToPlayer(true);
+		ShowSubtitle(KvText::FigureLine, 5.0f);
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			HS->SetFear(0.85f);
+			HS->PlayStinger();
+		}
+	}
+
+	// если игрок далеко от зеркала, ритуальный взгляд сбрасывается
+	if (bLightsOff && !bRitualDone && !IsLookingAtBedroomMirror(EyeLocation, EyeForward))
+	{
+		RitualGazeTime = FMath::Max(0.f, RitualGazeTime - DeltaSeconds * 0.5f);
+	}
+
+	(void)DeltaSeconds;
+}
+
+void UKvStorySubsystem::TickRitual(float DeltaSeconds, const FVector& EyeLocation, const FVector& EyeForward)
+{
+	if (!bLightsOff || bRitualDone) return;
+
+	if (IsLookingAtBedroomMirror(EyeLocation, EyeForward))
+	{
+		RitualGazeTime += DeltaSeconds;
+		if (RitualGazeTime > 1.15f)
+		{
+			TriggerRitual();
+		}
+	}
+}
+
+bool UKvStorySubsystem::IsLookingAtBedroomMirror(const FVector& EyeLocation, const FVector& EyeForward) const
+{
+	// Совпадает с веб-срезом: 3.4 м, не уже конуса ~0.93
+	const FVector Mirror(6.11f * 100.f, 11.5f * 100.f, 1.55f * 100.f); // м -> см
+	const FVector To = Mirror - EyeLocation;
+	if (To.Size() > 340.f) return false;
+	return FVector::DotProduct(To.GetSafeNormal(), EyeForward) > 0.93f;
+}
+
+FName UKvStorySubsystem::GetRoomAt(const FVector& Location) const
+{
+	// Объёмы комнат, если расставлены в уровне, точнее жёсткой таблицы.
+	if (UWorld* W = GetWorld())
+	{
+		for (TActorIterator<AKvRoomVolume> It(W); It; ++It)
+		{
+			if (It->ContainsPoint(Location)) return It->RoomId;
+		}
+	}
+
+	// Планировка та же, что в веб-срезе (метры -> сантиметры).
+	const float X = Location.X / 100.f;
+	const float Y = Location.Y / 100.f;
+
+	if (X >= 0.f && X <= 5.f && Y >= 0.f && Y <= 4.5f) return TEXT("living");
+	if (X >= 0.f && X <= 2.f && Y > 4.5f && Y <= 13.5f) return TEXT("hall");
+	if (X >= 2.f && X <= 6.f && Y > 4.5f && Y <= 9.5f) return TEXT("kitchen");
+	if (X >= 2.f && X <= 6.2f && Y > 9.5f && Y <= 13.5f) return TEXT("bedroom");
+	if (X >= -2.6f && X < 0.f && Y >= 6.f && Y <= 9.6f) return TEXT("bath");
+	if (X >= -2.6f && X < 0.f && Y > 9.6f && Y <= 12.6f) return TEXT("storage");
+	if (X >= -1.5f && X <= 3.5f && Y > 13.5f) return TEXT("stair");
+	return TEXT("unknown");
+}
+
+void UKvStorySubsystem::EnterHallBeat()
+{
+	SetCurrentChapter(EKvChapter::FirstKnock);
+
+	FTimerHandle H;
+	GetWorld()->GetTimerManager().SetTimer(H, [this]()
+	{
+		ShowSubtitle(FText::FromString(TEXT("В конце коридора кто-то стоял. Ростом под два метра.")), 5.0f);
+		if (Creature.IsValid())
+		{
+			Creature->AppearAt(FVector(150.f, 1240.f, 0.f), FRotator(0.f, 180.f, 0.f));
+			FTimerHandle HideH;
+			GetWorld()->GetTimerManager().SetTimer(HideH, [this]() { if (Creature.IsValid()) Creature->Vanish(); }, 2.6f, false);
+		}
+	}, 9.0f, false);
+}
+
+void UKvStorySubsystem::EnterKitchenBeat()
+{
+	ShowSubtitle(FText::FromString(TEXT("Кухня. Кто-то оставил на столе две чашки.")), 4.6f);
+}
+
+void UKvStorySubsystem::EnterBedroomBeat()
+{
+	ShowSubtitle(FText::FromString(TEXT("Спальня Веры. Здесь всё осталось как было.")), 4.6f);
+	CompleteTask(TEXT("mirror"));
+}
+
+void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
+{
+	if (!Who) return;
+
+	if (StoryTag == TEXT("clock_kitchen"))
+	{
+		ShowSubtitle(KvText::ClockWrong, 5.4f);
+		SetClock(23 * 60 + 67, true);
+		bClockJitter = true;
+		bSawClock = true;
+		CompleteTask(TEXT("clock"));
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>()) HS->PlayClockTick();
+
+		if (!bKnocked)
+		{
+			FTimerHandle H;
+			GetWorld()->GetTimerManager().SetTimer(H, [this]() { DoKnock(); }, 4.0f, false);
+		}
+		return;
+	}
+
+	if (StoryTag == TEXT("note"))
+	{
+		if (!bNoteRead)
+		{
+			bNoteRead = true;
+			ShowSubtitle(KvText::NoteLine, 6.0f);
+			AddTask(TEXT("lights"), FText::FromString(TEXT("Погасить свет, закрыть дверь и смотреть в зеркало")));
+		}
+		return;
+	}
+
+	if (StoryTag == TEXT("mirror_bed"))
+	{
+		if (!bNoteRead)
+		{
+			ShowSubtitle(KvText::MirrorLine, 4.8f);
+			CompleteTask(TEXT("mirror"));
+		}
+		else
+		{
+			ShowSubtitle(FText::FromString(TEXT("Зеркало ждёт. Сначала — свет.")), 3.6f);
+		}
+		return;
+	}
+
+	if (StoryTag == TEXT("mirror_hall") || StoryTag == TEXT("mirror_bath"))
+	{
+		ShowSubtitle(FText::FromString(TEXT("Ты видишь себя. И ещё кого-то за спиной.")), 4.2f);
+		return;
+	}
+
+	if (StoryTag == TEXT("light_bedroom"))
+	{
+		DoLightsOff();
+		return;
+	}
+
+	if (StoryTag == TEXT("door_bedroom"))
+	{
+		bBedroomDoorClosed = true;
+		ShowSubtitle(FText::FromString(TEXT("Дверь закрыта. В квартире стало тише.")), 3.4f);
+		return;
+	}
+
+	if (StoryTag == TEXT("door_entrance") || StoryTag == TEXT("entrance"))
+	{
+		ShowToast(FText::FromString(TEXT("Дверь не поддаётся")));
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			HS->PlayDoorRattle(Who->GetActorLocation());
+			HS->SetFear(FMath::Min(1.f, HS->GetFear() + 0.15f));
+		}
+		return;
+	}
+
+	if (StoryTag == TEXT("peephole"))
+	{
+		// сама логика — в AKvPeepholeActor, здесь только сюжетные следствия
+		return;
+	}
+
+	if (StoryTag == TEXT("door_living") || StoryTag == TEXT("door_storage"))
+	{
+		return;
+	}
+
+	if (StoryTag == TEXT("switch"))
+	{
+		if (bLightsOff) DoLightsOn(); else DoLightsOff();
+		return;
+	}
+}
+
+void UKvStorySubsystem::DoKnock()
+{
+	if (bKnocked) return;
+	bKnocked = true;
+	SetCurrentChapter(EKvChapter::FirstKnock);
+
+	ShowSubtitle(KvText::KnockLine, 5.0f);
+	CompleteTask(TEXT("knock"));
+	AddTask(TEXT("peep"), FText::FromString(TEXT("Посмотреть в глазок")));
+
+	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		HS->PlayKnock(FVector(95.f, 1350.f, 110.f), 3, 1.f);
+		HS->SetFear(0.45f);
+	}
+
+	// второй стук и ручка
+	GetWorld()->GetTimerManager().SetTimer(KnockTimerA, [this]()
+	{
+		ShowSubtitle(FText::FromString(TEXT("Ещё раз. Дважды.")), 3.2f);
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			HS->PlayKnock(FVector(95.f, 1350.f, 110.f), 2, 0.8f);
+		}
+	}, 2.6f, false);
+
+	GetWorld()->GetTimerManager().SetTimer(KnockTimerB, [this]()
+	{
+		ShowSubtitle(FText::FromString(TEXT("Кто-то тронул ручку двери снаружи.")), 4.2f);
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			HS->SetFear(0.7f);
+		}
+	}, 6.2f, false);
+
+	if (Creature.IsValid())
+	{
+		Creature->AppearAt(StairwellSpawn().GetLocation(), StairwellSpawn().Rotator());
+		Creature->SetVisibleToPlayer(false);
+	}
+}
+
+FTransform UKvStorySubsystem::StairwellSpawn() const
+{
+	// точка на площадке перед входной дверью (та же, что в глазке)
+	return FTransform(FRotator(0.f, 180.f, 0.f), FVector(102.f, 1520.f, 0.f));
+}
+
+void UKvStorySubsystem::OpenPeephole()
+{
+	if (bPeepholeOpen) return;
+	bPeepholeOpen = true;
+	bLookedThroughPeephole = true;
+	PeepholeOpenTime = GetWorld()->GetTimeSeconds();
+	SetCurrentChapter(EKvChapter::Peephole);
+	CompleteTask(TEXT("peep"));
+
+	ShowSubtitle(KvText::PeepholeLine, 4.6f);
+}
+
+void UKvStorySubsystem::ClosePeephole()
+{
+	if (!bPeepholeOpen) return;
+	bPeepholeOpen = false;
+
+	if (bKnocked)
+	{
+		ShowSubtitle(FText::FromString(TEXT("Ты закрываешь глазок. Нужно сделать то, что написано в записке.")), 5.2f);
+	}
+
+	// фигура исчезает с площадки, если ещё стоит
+	if (Creature.IsValid()) Creature->Vanish();
+
+	if (!bNoteRead)
+	{
+		FTimerHandle H;
+		GetWorld()->GetTimerManager().SetTimer(H, [this]() { SpawnNoteOnMirror(); }, 2.2f, false);
+	}
+}
+
+void UKvStorySubsystem::SpawnNoteOnMirror()
+{
+	if (bNoteRead) return;
+
+	ShowToast(FText::FromString(TEXT("На зеркале — записка")));
+	AddTask(TEXT("note"), FText::FromString(TEXT("Прочитать записку на зеркале")));
+
+	if (Creature.IsValid()) Creature->Vanish();
+}
+
+void UKvStorySubsystem::AddTask(FName Id, const FText& Text)
+{
+	for (const FKvTask& T : Tasks)
+	{
+		if (T.Id == Id) return;
+	}
+	FKvTask Task(Id, Text);
+	Tasks.Add(Task);
+	OnTaskChanged.Broadcast(Id, false);
+}
+
+void UKvStorySubsystem::CompleteTask(FName Id)
+{
+	for (FKvTask& T : Tasks)
+	{
+		if (T.Id == Id && !T.bDone)
+		{
+			T.bDone = true;
+			OnTaskChanged.Broadcast(Id, true);
+			return;
+		}
+	}
+}
+
+void UKvStorySubsystem::SetClock(int32 Minutes, bool bJitter)
+{
+	ClockMinutes = FMath::Clamp(Minutes, 0, 23 * 60 + 67);  // 23:67 — предел этого дома
+	bClockJitter = bJitter;
+	OnChapterChanged.Broadcast(Chapter, ClockMinutes);
+}
+
+FText UKvStorySubsystem::GetClockText() const
+{
+	// «23:67»: час стоит, минуты ушли за шестьдесят. Обычное деление тут не годится —
+	// 23:67 в минутах это 1447, и оно дало бы «24:07», а нужно именно невозможное время.
+	int32 H = 23;
+	int32 M = ClockMinutes - 23 * 60;
+	if (M < 0)
+	{
+		H = ClockMinutes / 60;
+		M = ClockMinutes % 60;
+	}
+	return FText::FromString(FString::Printf(TEXT("%02d:%02d"), H, M));
+}
+
+void UKvStorySubsystem::ShowSubtitle(const FText& Text, float Duration, bool bItalic)
+{
+	OnSubtitle.Broadcast(Text);
+
+	if (UWorld* W = GetWorld())
+	{
+		if (AKvPlayerController* PC = Cast<AKvPlayerController>(W->GetFirstPlayerController()))
+		{
+			if (AKvHud* H = PC->GetKvHud())
+			{
+				H->ShowSubtitle(Text, Duration, bItalic);
+			}
+		}
+	}
+}
+
+void UKvStorySubsystem::ShowToast(const FText& Text)
+{
+	if (UWorld* W = GetWorld())
+	{
+		if (AKvPlayerController* PC = Cast<AKvPlayerController>(W->GetFirstPlayerController()))
+		{
+			if (AKvHud* H = PC->GetKvHud())
+			{
+				H->ShowToast(Text);
+			}
+		}
+	}
+}
+
+void UKvStorySubsystem::SetCurrentChapter(EKvChapter NewChapter)
+{
+	if (NewChapter == Chapter) return;
+	Chapter = NewChapter;
+	OnChapterChanged.Broadcast(Chapter, ClockMinutes);
+}
+
+void UKvStorySubsystem::ToggleJournal()
+{
+	SetJournalOpen(!bJournalOpen);
+}
+
+void UKvStorySubsystem::SetJournalOpen(bool bOpen)
+{
+	bJournalOpen = bOpen;
+}
+
+AKvCharacter* UKvStorySubsystem::GetPlayerCharacter() const
+{
+	return const_cast<AKvCharacter*>(PlayerCharacter.Get());
+}
+
+void UKvStorySubsystem::ShowHudPrompt(const FText& Text)
+{
+	HudPrompt = Text;
+	if (AKvPlayerController* PC = GetWorld() ? Cast<AKvPlayerController>(GetWorld()->GetFirstPlayerController()) : nullptr)
+	{
+		if (AKvHud* H = PC->GetKvHud()) H->SetPrompt(Text);
+	}
+}
+
+void UKvStorySubsystem::ClearHudPrompt()
+{
+	ShowHudPrompt(FText::GetEmpty());
+}
+
+void UKvStorySubsystem::SetDoorGapGlow(float Alpha)
+{
+	(void)Alpha;
+}
+
+void UKvStorySubsystem::OnRitualNoteRead()
+{
+	if (bNoteRead) return;
+	bNoteRead = true;
+	ShowSubtitle(KvText::NoteLine, 6.0f);
+}
+
+void UKvStorySubsystem::DoLightsOff()
+{
+	if (bLightsOff) return;
+	bLightsOff = true;
+	CompleteTask(TEXT("lights"));
+	ShowToast(FText::FromString(TEXT("Свет погас")));
+	ShowSubtitle(FText::FromString(TEXT("Ты гасишь свет. Дом становится другим.")), 5.0f);
+
+	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		HS->SetFear(FMath::Max(HS->GetFear(), 0.6f));
+		HS->PlayBreath();
+	}
+
+	if (!bBedroomDoorClosed)
+	{
+		FTimerHandle H;
+		GetWorld()->GetTimerManager().SetTimer(H, [this]()
+		{
+			ShowSubtitle(FText::FromString(TEXT("Дверь в спальню ещё открыта.")), 4.0f);
+		}, 3.4f, false);
+	}
+}
+
+void UKvStorySubsystem::DoLightsOn()
+{
+	if (!bLightsOff) return;
+	bLightsOff = false;
+	ShowToast(FText::FromString(TEXT("Свет снова включён")));
+	RitualGazeTime = 0.f;
+
+	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		HS->SetFear(FMath::Max(0.f, HS->GetFear() - 0.2f));
+	}
+}
+
+void UKvStorySubsystem::TriggerRitual()
+{
+	if (bRitualDone) return;
+	bRitualDone = true;
+	SetCurrentChapter(EKvChapter::Mirror);
+	ShowSubtitle(FText::FromString(TEXT("В зеркале стоит не ты.")), 4.0f);
+
+	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		HS->PlayStinger();
+		HS->PlayChildHum();
+		HS->SetFear(1.f);
+	}
+
+	// фигура входит в комнату — за спиной игрока
+	if (Creature.IsValid())
+	{
+		Creature->AppearAt(FVector(260.f, 1080.f, 0.f), FRotator(0.f, 0.f, 0.f));
+	}
+
+	if (PlayerCharacter.IsValid())
+	{
+		PlayerCharacter->StartFinalFall();
+	}
+
+	ChooseEndingAndFinish();
+}
+
+void UKvStorySubsystem::ChooseEndingAndFinish()
+{
+	const bool bClosedDoor = bBedroomDoorClosed;
+	const float FearValue = Fear;
+
+	if (bClosedDoor && FearValue > 0.9f) Ending = EKvEnding::Vera;
+	else if (bClosedDoor) Ending = EKvEnding::Loop;
+	else Ending = EKvEnding::Dark;
+
+	UWorld* W = GetWorld();
+	if (!W) return;
+
+	FTimerHandle H;
+	W->GetTimerManager().SetTimer(H, [this]()
+	{
+		OnEndingReached.Broadcast(Ending);
+	}, 3.2f, false);
+}
+
+

@@ -1,0 +1,294 @@
+﻿#include "UI/KvHud.h"
+#include "Horror/KvPeepholeActor.h"
+#include "Subsystems/KvStorySubsystem.h"
+#include "Subsystems/KvHorrorSubsystem.h"
+#include "Core/KvCharacter.h"
+
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "EngineUtils.h"
+
+AKvHud::AKvHud()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	FontBig = GEngine ? GEngine->GetLargeFont() : nullptr;
+	FontSmall = GEngine ? GEngine->GetMediumFont() : nullptr;
+	if (!FontSmall && GEngine) FontSmall = GEngine->GetSmallFont();
+	if (!FontSmall && GEngine) FontSmall = GEngine->GetTinyFont();
+	if (!FontBig && GEngine) FontBig = GEngine->GetMediumFont();
+	if (!FontBig) FontBig = FontSmall;
+}
+
+void AKvHud::ShowSubtitle(const FText& Text, float Duration, bool bItalic)
+{
+	SubtitleText = Text;
+	SubtitleDuration = Duration;
+	SubtitleTime = Duration;
+	(void)bItalic;
+}
+
+void AKvHud::ShowToast(const FText& Text, float Duration)
+{
+	ToastText = Text;
+	ToastDuration = Duration;
+	ToastTime = Duration;
+}
+
+void AKvHud::SetPrompt(const FText& Text)
+{
+	PromptText = Text;
+}
+
+void AKvHud::ShowChapterCard(const FText& Title, float Duration)
+{
+	ChapterTitle = Title;
+	ChapterDuration = Duration;
+	ChapterTime = Duration;
+}
+
+void AKvHud::ShowEndingCard(EKvEnding Ending)
+{
+	EndingKind = Ending;
+	bEndingShown = true;
+}
+
+void AKvHud::HideEndingCard()
+{
+	bEndingShown = false;
+	EndingKind = EKvEnding::None;
+}
+
+void AKvHud::DrawHUD()
+{
+	Super::DrawHUD();
+
+	if (!Canvas) return;
+
+	if (!Story)
+	{
+		if (UWorld* W = GetWorld()) Story = W->GetSubsystem<UKvStorySubsystem>();
+	}
+
+	const float DT = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
+	if (SubtitleTime > 0.f) { SubtitleTime -= DT; if (SubtitleTime <= 0.f) SubtitleText = FText::GetEmpty(); }
+	if (ToastTime > 0.f) { ToastTime -= DT; if (ToastTime <= 0.f) ToastText = FText::GetEmpty(); }
+	if (ChapterTime > 0.f) { ChapterTime -= DT; if (ChapterTime <= 0.f) ChapterTitle = FText::GetEmpty(); }
+
+	// глазок: подтягиваем состояние, чтобы маска закрывалась плавно
+	{
+		AKvPeepholeActor* P = Cast<AKvPeepholeActor>(Peephole.Get());
+		if (!P)
+		{
+			for (TActorIterator<AKvPeepholeActor> It(GetWorld()); It; ++It) { Peephole = *It; P = *It; break; }
+		}
+		const float Target = (P && P->IsLooking()) ? 1.f : 0.f;
+		PeepholeAmount = FMath::FInterpTo(PeepholeAmount, Target, DT, 6.f);
+	}
+
+	if (bEndingShown)
+	{
+		DrawEnding();
+		return;
+	}
+
+	DrawPeepholeMask();
+
+	if (PeepholeAmount < 0.9f)
+	{
+		DrawCrosshair();
+		DrawClock();
+		DrawChapter();
+		DrawSubtitleBlock();
+		DrawPromptBlock();
+		DrawToast();
+		if (bJournalVisible) DrawJournal();
+	}
+}
+
+void AKvHud::DrawCrosshair()
+{
+	const float CX = Canvas->ClipX * 0.5f;
+	const float CY = Canvas->ClipY * 0.5f;
+	const float A = PromptText.IsEmpty() ? 0.20f : 0.55f;
+	DrawRect(FLinearColor(0.92f, 0.88f, 0.78f, A), CX - 2.f, CY - 2.f, 4.f, 4.f);
+}
+
+void AKvHud::DrawClock()
+{
+	if (!Story) return;
+	const FString T = Story->GetClockText().ToString();
+	DrawText(T, FLinearColor(0.88f, 0.80f, 0.62f, 0.72f), 34.f, Canvas->ClipY - 56.f, FontSmall, 1.15f);
+}
+
+void AKvHud::DrawChapter()
+{
+	if (ChapterTitle.IsEmpty() || ChapterTime <= 0.f) return;
+	const float A = FMath::Clamp(ChapterTime / 1.2f, 0.f, 1.f);
+	const float CX = Canvas->ClipX * 0.5f;
+	const float Y = Canvas->ClipY * 0.14f;
+
+	DrawText(TEXT("ГЛАВА ПЕРВАЯ"), FLinearColor(0.72f, 0.62f, 0.44f, A * 0.85f), CX - 62.f, Y - 26.f, FontSmall, 0.9f);
+	DrawText(ChapterTitle.ToString(), FLinearColor(0.95f, 0.91f, 0.82f, A), CX - 120.f, Y, FontBig, 1.35f);
+}
+
+void AKvHud::DrawSubtitleBlock()
+{
+	if (SubtitleText.IsEmpty()) return;
+
+	const float MaxW = FMath::Min(820.f, Canvas->ClipX * 0.78f);
+	const FString S = WrapText(SubtitleText.ToString(), MaxW, 1.f);
+	const float CX = Canvas->ClipX * 0.5f;
+	const float Y = Canvas->ClipY * 0.80f;
+
+	DrawWrappedText(S, CX, Y, MaxW, FLinearColor(0.93f, 0.90f, 0.84f, 1.f), 1.15f, true);
+}
+
+void AKvHud::DrawPromptBlock()
+{
+	if (PromptText.IsEmpty()) return;
+
+	const float CX = Canvas->ClipX * 0.5f;
+	const float Y = Canvas->ClipY * 0.66f;
+	const FString S = FString::Printf(TEXT("E — %s"), *PromptText.ToString().ToUpper());
+	DrawText(S, FLinearColor(0.86f, 0.78f, 0.58f, 0.95f), CX - S.Len() * 4.6f, Y, FontSmall, 1.f);
+}
+
+void AKvHud::DrawToast()
+{
+	if (ToastText.IsEmpty()) return;
+	const float CX = Canvas->ClipX * 0.5f;
+	const float Y = Canvas->ClipY * 0.22f;
+	const FString S = ToastText.ToString();
+	DrawText(S, FLinearColor(0.85f, 0.76f, 0.55f, 0.9f), CX - S.Len() * 4.2f, Y, FontSmall, 1.f);
+}
+
+void AKvHud::DrawJournal()
+{
+	if (!Story) return;
+
+	const float W = 360.f;
+	const float X = Canvas->ClipX - W - 40.f;
+	const float Y = 60.f;
+
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.72f), X, Y, W, 56.f + Story->GetTasks().Num() * 26.f + 16.f);
+	DrawText(TEXT("ЗАПИСИ"), Brass, X + 20.f, Y + 14.f, FontSmall, 0.95f);
+
+	float LY = Y + 46.f;
+	for (const FKvTask& T : Story->GetTasks())
+	{
+		if (T.bHidden) continue;
+		const FLinearColor C = T.bDone ? Dim : Ink;
+		const FString Line = FString::Printf(TEXT("%s %s"), T.bDone ? TEXT("×") : TEXT("◦"), *T.Text.ToString());
+		DrawText(Line, C, X + 20.f, LY, FontSmall, 0.95f);
+		LY += 26.f;
+	}
+}
+
+void AKvHud::DrawPeepholeMask()
+{
+	if (PeepholeAmount <= 0.01f) return;
+
+	const float CX = Canvas->ClipX * 0.5f;
+	const float CY = Canvas->ClipY * 0.5f;
+	const float R = FMath::Min(CX, CY) * 0.92f;
+	const float A = PeepholeAmount;
+
+	// четыре полосы вокруг круга: простая и надёжная маска без пост-процесса
+	const FLinearColor Black(0.f, 0.f, 0.f, A);
+	DrawRect(Black, 0.f, 0.f, Canvas->ClipX, CY - R);
+	DrawRect(Black, 0.f, CY + R, Canvas->ClipX, Canvas->ClipY - (CY + R));
+	DrawRect(Black, 0.f, CY - R, CX - R, R * 2.f);
+	DrawRect(Black, CX + R, CY - R, Canvas->ClipX - (CX + R), R * 2.f);
+
+	// мягкая окантовка
+	for (int i = 0; i < 5; ++i)
+	{
+		const float RR = R - i * 7.f;
+		const FLinearColor C(0.f, 0.f, 0.f, A * (0.12f + i * 0.03f));
+		DrawRect(C, CX - RR, CY - RR, RR * 2.f, 1.f);
+		DrawRect(C, CX - RR, CY + RR, RR * 2.f, 1.f);
+	}
+}
+
+void AKvHud::DrawEnding()
+{
+	const float CX = Canvas->ClipX * 0.5f;
+	const float CY = Canvas->ClipY * 0.5f;
+
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.985f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+
+	FString Title = TEXT("Петля");
+	FString Body = TEXT("Ты вышел. И вернулся. Дверь 67 снова заперта изнутри, а на кухне часы опять показывают 23:67. Вера так и не вернулась — потому что её никогда не теряли. Её оставили.");
+
+	if (EndingKind == EKvEnding::Dark)
+	{
+		Title = TEXT("Темнота");
+		Body = TEXT("Ты лёг на чужую кровать. Свет погас сам. Утром в квартире 67 не было никого — только две чашки на кухне и открытая дверь в спальню.");
+	}
+	else if (EndingKind == EKvEnding::Vera)
+	{
+		Title = TEXT("Вера");
+		Body = TEXT("Дверь закрыта, свет погас, ты смотришь — и в зеркале наконец не ты. Вера уходит по коридору в свою комнату. Часы показывают 23:68. Впервые за восемь лет они идут дальше.");
+	}
+
+	DrawText(TEXT("КОНЦОВКА"), FLinearColor(0.62f, 0.54f, 0.38f, 0.9f), CX - 44.f, CY - 150.f, FontSmall, 0.9f);
+	DrawText(Title, FLinearColor(0.96f, 0.92f, 0.84f, 1.f), CX - Title.Len() * 14.f, CY - 106.f, FontBig, 1.9f);
+
+	const FString Wrapped = WrapText(Body, 620.f, 1.f);
+	TArray<FString> Lines;
+	Wrapped.ParseIntoArray(Lines, TEXT("\n"), false);
+	float LY = CY - 40.f;
+	for (const FString& L : Lines)
+	{
+		DrawText(L, FLinearColor(0.80f, 0.77f, 0.71f, 0.95f), CX - 300.f, LY, FontSmall, 1.f);
+		LY += 26.f;
+	}
+
+	DrawText(TEXT("Enter — пройти снова      Esc — выход"), FLinearColor(0.55f, 0.50f, 0.40f, 0.85f), CX - 170.f, CY + 190.f, FontSmall, 0.95f);
+	DrawText(TEXT("Вертикальный срез на Unreal Engine 5.8. Полная игра — дальше."), FLinearColor(0.36f, 0.33f, 0.27f, 0.8f), CX - 240.f, CY + 226.f, FontSmall, 0.85f);
+}
+
+void AKvHud::DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, const FLinearColor& Color, float Scale, bool bCenter, bool bItalic)
+{
+	(void)bItalic;
+	TArray<FString> Lines;
+	Text.ParseIntoArray(Lines, TEXT("\n"), false);
+	float LY = Y;
+	for (const FString& L : Lines)
+	{
+		const float W = L.Len() * 7.4f * Scale;
+		const float LX = bCenter ? X - W * 0.5f : X;
+		DrawText(L, Color, LX, LY, FontSmall, Scale);
+		LY += 26.f * Scale;
+	}
+	(void)MaxWidth;
+}
+
+FString AKvHud::WrapText(const FString& In, float MaxWidth, float Scale) const
+{
+	(void)Scale;
+	const int32 MaxChars = FMath::Max(18, FMath::FloorToInt(MaxWidth / 7.4f));
+	TArray<FString> Words;
+	In.ParseIntoArray(Words, TEXT(" "), true);
+
+	FString Out;
+	FString Line;
+	for (const FString& W : Words)
+	{
+		if (Line.Len() + W.Len() + 1 > MaxChars)
+		{
+			Out += Line + TEXT("\n");
+			Line = W;
+		}
+		else
+		{
+			if (!Line.IsEmpty()) Line += TEXT(" ");
+			Line += W;
+		}
+	}
+	Out += Line;
+	return Out;
+}

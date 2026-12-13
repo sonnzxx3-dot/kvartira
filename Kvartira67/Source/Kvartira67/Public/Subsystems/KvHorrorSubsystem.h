@@ -1,0 +1,81 @@
+﻿#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "KvHorrorSubsystem.generated.h"
+
+class USoundBase;
+class USoundMix;
+class USoundAttenuation;
+class UAudioComponent;
+class UCameraShakeBase;
+
+/**
+ * Звук и «физиология страха»: сердцебиение, дыхание, шум шагов,
+ * скрипы дверей и стуки. Всё — через USoundBase, который Blueprint
+ * подставляет из Content/Audio (MetaSounds / зацикленные WAV).
+ *
+ * В веб-срезе это был синтез на WebAudio; здесь — честные ассеты.
+ */
+UCLASS()
+class KVARTIRA67_API UKvHorrorSubsystem : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	UFUNCTION(BlueprintCallable) void RegisterFootstep(float Strength);
+	UFUNCTION(BlueprintCallable) void ModifyHeartRate(float Delta);
+	UFUNCTION(BlueprintCallable) void SetFear(float NewFear);
+	UFUNCTION(BlueprintCallable) float GetFear() const { return Fear; }
+
+	UFUNCTION(BlueprintCallable) void PlayKnock(const FVector& At, int32 Count = 3, float Force = 1.f);
+	UFUNCTION(BlueprintCallable) void PlayDoorSwing(const FVector& At, bool bSlam);
+	UFUNCTION(BlueprintCallable) void PlayDoorRattle(const FVector& At);
+	UFUNCTION(BlueprintCallable) void PlayDoorCreakTick(const FVector& At, float DeltaSeconds);
+	UFUNCTION(BlueprintCallable) void PlayStinger();
+	UFUNCTION(BlueprintCallable) void PlayWhisper(float Intensity = 0.8f);
+	UFUNCTION(BlueprintCallable) void PlayClockTick();
+	UFUNCTION(BlueprintCallable) void PlayBreath();
+	UFUNCTION(BlueprintCallable) void PlayChildHum();
+	UFUNCTION(BlueprintCallable) void PlayPeepholeOn();
+
+	UFUNCTION(BlueprintCallable) void ToggleMute();
+	UFUNCTION(BlueprintCallable) bool IsMuted() const { return bMuted; }
+
+	UFUNCTION(BlueprintCallable) void UnfreezeBreathing();
+
+	/** Ассеты подставляет Blueprint-наследник в редакторе. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* HeartbeatLoop = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* BreathLoop = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* FootstepStone = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* FootstepParquet = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* KnockCue = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* DoorSwingCue = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* DoorRattleCue = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* DoorCreakCue = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* StingerCue = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* WhisperCue = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* ClockCue = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* ChildHumCue = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* PeepholeCue = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* BreathCue = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") TSubclassOf<UCameraShakeBase> FearShake;
+
+protected:
+	void UpdateMix();
+
+	UPROPERTY() UAudioComponent* HeartComp = nullptr;
+	UPROPERTY() UAudioComponent* BreathComp = nullptr;
+
+	float Fear = 0.f;
+	float HeartRate = 0.22f;
+	float FootstepBudget = 0.f;
+	float CreakBudget = 0.f;
+	bool bMuted = false;
+	bool bBreathFrozen = true;
+	FTimerHandle MixTimer;
+};

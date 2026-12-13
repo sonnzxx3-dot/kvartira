@@ -1,0 +1,83 @@
+﻿#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "Core/KvTypes.h"
+#include "KvHud.generated.h"
+
+class UKvStorySubsystem;
+
+/**
+ * HUD рисуется кодом (Canvas), без UMG-ассетов: проект запускается «как есть»,
+ * ещё до того как появятся шрифты и виджеты.
+ *
+ * Часы в углу, субтитр снизу, точка-прицел и подсказка E, дневник справа,
+ * круглая виньетка глазка и финальная карточка.
+ */
+UCLASS()
+class KVARTIRA67_API AKvHud : public AHUD
+{
+	GENERATED_BODY()
+
+public:
+	AKvHud();
+
+	virtual void DrawHUD() override;
+
+	// --- API сюжета ---
+	void ShowSubtitle(const FText& Text, float Duration, bool bItalic = false);
+	void ShowToast(const FText& Text, float Duration = 2.2f);
+	void SetPrompt(const FText& Text);
+	void ShowChapterCard(const FText& Title, float Duration);
+	void ShowEndingCard(EKvEnding Ending);
+	void HideEndingCard();
+
+	/** Наклоняется к 1, пока игрок у глазка — рисуется круглая маска. */
+	void SetPeepholeAmount(float Amount) { PeepholeAmount = Amount; }
+
+	void SetJournalVisible(bool bVisible) { bJournalVisible = bVisible; }
+	bool IsEndingShown() const { return bEndingShown; }
+
+protected:
+	void DrawCrosshair();
+	void DrawClock();
+	void DrawSubtitleBlock();
+	void DrawPromptBlock();
+	void DrawJournal();
+	void DrawPeepholeMask();
+	void DrawEnding();
+	void DrawToast();
+	void DrawChapter();
+
+	void DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, const FLinearColor& Color, float Scale = 1.f, bool bCenter = false, bool bItalic = false);
+	FString WrapText(const FString& In, float MaxWidth, float Scale) const;
+
+	UPROPERTY() UKvStorySubsystem* Story = nullptr;
+	UPROPERTY() TWeakObjectPtr<AActor> Peephole;
+
+	FText SubtitleText;
+	FText ToastText;
+	FText PromptText;
+	FText ChapterTitle;
+
+	float SubtitleTime = 0.f;
+	float SubtitleDuration = 0.f;
+	float ToastTime = 0.f;
+	float ToastDuration = 0.f;
+	float ChapterTime = 0.f;
+	float ChapterDuration = 0.f;
+	float PeepholeAmount = 0.f;
+
+	bool bJournalVisible = false;
+	bool bEndingShown = false;
+	EKvEnding EndingKind = EKvEnding::None;
+
+	// цвета среза
+	FLinearColor Ink = FLinearColor(0.91f, 0.87f, 0.78f, 1.f);
+	FLinearColor Brass = FLinearColor(0.79f, 0.63f, 0.35f, 1.f);
+	FLinearColor Dim = FLinearColor(0.55f, 0.51f, 0.43f, 1.f);
+
+	// кэш шрифтов
+	class UFont* FontBig = nullptr;
+	class UFont* FontSmall = nullptr;
+};
