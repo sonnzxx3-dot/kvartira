@@ -385,6 +385,9 @@ void UKvHorrorSubsystem::ResetHorror()
 {
 	Fear = 0.f;
 	HeartRate = 0.22f;
+	// Огибающую обязательно в ноль: иначе новая игра начнётся с того,
+	// что сердце ещё дозвучивает от прошлого испуга.
+	HeartFade = 0.f;
 	FootstepBudget = 0.f;
 	CreakBudget = 0.f;
 	bBreathFrozen = false;
@@ -426,7 +429,30 @@ void UKvHorrorSubsystem::UpdateMix()
 	}
 	if (HeartComp)
 	{
-		HeartComp->SetVolumeMultiplier(FMath::Clamp(Fear * 0.55f, 0.f, 0.7f));
+		// Сердце не просто включается на пороге — оно должно и УХОДИТЬ.
+		// Раньше после первого испуга луп стучал до конца сессии: страх
+		// падал до 0.1, а громкость оставалась слышимой, потому что
+		// множитель считался от прежнего значения и никогда не обнулялся.
+		// Теперь ниже порога громкость плавно сходит на нет и компонент
+		// останавливается, чтобы освободить голос микшера.
+		if (Fear <= 0.22f)
+		{
+			HeartFade -= 0.15f / 1.2f;             // 1.2 с на затухание
+			if (HeartFade <= 0.f)
+			{
+				HeartFade = 0.f;
+				HeartComp->Stop();
+				HeartComp = nullptr;
+				return;
+			}
+		}
+		else
+		{
+			HeartFade = FMath::Min(1.f, HeartFade + 0.15f / 0.5f);   // 0.5 с на вход
+		}
+
+		const float Gain = FMath::Clamp(Fear * 0.55f, 0.f, 0.7f) * HeartFade;
+		HeartComp->SetVolumeMultiplier(Gain);
 		const float Pitch = FMath::Lerp(0.92f, 1.22f, HeartRate);
 		HeartComp->SetPitchMultiplier(Pitch);
 	}
