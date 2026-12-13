@@ -213,8 +213,17 @@ void AKvHud::DrawSubtitleBlock()
 
 	const float MaxW = FMath::Min(820.f, Canvas->ClipX * 0.78f);
 	const FString S = WrapText(SubtitleText.ToString(), MaxW, 1.f);
+
+	// Блок прижат ко НИЗУ, а не к проценту высоты: при маленьком окне
+	// (900x500, оконный режим) Y=80% + две строки уезжали за край экрана.
+	// Считаем высоту заранее и поднимаем блок вверх от отступа.
+	TArray<FString> Lines;
+	S.ParseIntoArray(Lines, TEXT("\n"), false);
+	const float LineH = 52.f;
+	const float BlockH = FMath::Max(1, Lines.Num()) * LineH;
+
 	const float CX = Canvas->ClipX * 0.5f;
-	const float Y = Canvas->ClipY * 0.80f;
+	const float Y = FMath::Max(Canvas->ClipY * 0.62f, Canvas->ClipY - 96.f - BlockH);
 
 	DrawWrappedText(S, CX, Y, MaxW, FLinearColor(0.93f, 0.90f, 0.84f, 1.f), 1.15f, true);
 }
