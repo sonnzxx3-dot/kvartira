@@ -1,4 +1,4 @@
-﻿#include "Core/KvCharacter.h"
+#include "Core/KvCharacter.h"
 #include "Core/KvPlayerController.h"
 #include "Subsystems/KvHorrorSubsystem.h"
 #include "Subsystems/KvStorySubsystem.h"
@@ -109,6 +109,11 @@ void AKvCharacter::LookYaw(float Value)
 	if (bFrozen || FMath::IsNearlyZero(Value)) return;
 	// MouseX приходит в пикселях за кадр — AddControllerYawInput ждёт «единицы»
 	AddControllerYawInput(Value * LookSensitivity * 0.10f);
+
+	// Запоминаем «сколько мыши за кадр»: из этого получится наклон камеры.
+	// Наклон считаем именно от ВВОДА, а не от разницы yaw-ов между кадрами:
+	// разница срывается в момент телепорта и у глазка, а ввод — нет.
+	LookRoll = Value;
 }
 
 void AKvCharacter::LookPitch(float Value)
@@ -293,6 +298,16 @@ void AKvCharacter::EndFinalFall()
 		Camera->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));
 		Camera->bUsePawnControlRotation = true;
 	}
+	// Крен сбрасываем вместе с падением: иначе после концовки камера
+	// унаследует завал из FinalFall, а горизонт останется наклонённым
+	// на всё время новой игры.
+	LookRoll = 0.f;
+	CamRoll = 0.f;
+	if (AController* Ctrl = GetController())
+	{
+		const FRotator Cur = Ctrl->GetControlRotation();
+		Ctrl->SetControlRotation(FRotator(Cur.Pitch, Cur.Yaw, 0.f));
+	}
 	// оседающая камера успела прижать тело — возвращаем нормальную высоту
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
@@ -432,10 +447,40 @@ void AKvCharacter::UpdateCameraMotion(float DeltaSeconds)
 	// UpdateHeadBob вызывались подряд и оба делали SetRelativeLocation —
 	// второй затирал первый. Из-за этого дыхание пропадало на ходу,
 	// а стоящий герой «не дышал» после первой же остановки.
+	// --- наклон от поворота (mouse roll) ---
+	// Классическая деталь шутеров: при быстром взгляде в сторону горизонт
+	// кренится на пару градусов, и картинка читается как «камера в руках»,
+	// а не как жёстко приваренная. Без этого даже идеальный хедбоб
+	// ощущается деревянным.
+	//
+	// Затухание быстрое (12 в кадр), ограничение 2.2°: больше — уже
+	// «пьяный» крен. Наклон не накапливается, поэтому смотреть в стену
+	// и крутиться на месте безопасно.
+	const float RollTarget = FMath::Clamp(LookRoll * 0.055f, -2.2f, 2.2f);
+	LookRoll = 0.f;
+	CamRoll = FMath::FInterpTo(CamRoll, RollTarget, DeltaSeconds, 12.f);
+
 	Camera->SetRelativeLocation(FVector(
 		ShakeX,
 		BobY + ShakeY,
 		BaseCameraZ + BreathOffsetZ + BobZ + ShakeZ));
+
+	// Наклон ПИШЕТСЯ В CONTROL ROTATION, а не в камеру.
+	// Это принципиально: при bUsePawnControlRotation камера каждый кадр
+	// берёт вращение из контроллера и любой SetRelativeRotation затирает.
+	// Позицию камеры так затирать нельзя (контроллер её не трогает),
+	// а вращение — обязательно через контроллер. Ровно та же ловушка,
+	// из-за которой в этом проекте уже был баг с глазком.
+	if (AController* Ctrl = GetController(); Ctrl && Camera->bUsePawnControlRotation)
+	{
+		const FRotator Cur = Ctrl->GetControlRotation();
+		Ctrl->SetControlRotation(FRotator(Cur.Pitch, Cur.Yaw, CamRoll));
+	}
+	else
+	{
+		// у глазка и финального падения вращением владеет другой код
+		CamRoll = 0.f;
+	}
 }
 
 void AKvCharacter::AddCameraShake(float Amplitude, float Duration)
