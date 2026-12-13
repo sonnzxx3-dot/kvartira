@@ -13,6 +13,11 @@
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/Pawn.h"
 #include "Components/BoxComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/StaticMeshActor.h"
 #include "TimerManager.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -59,6 +64,42 @@ void AKvGameMode::EnsurePlayableWorld()
 		// Строим немедленно: к моменту ChoosePlayerStart пол и стены должны быть,
 		// иначе герой появляется в пустоте и проваливается вниз.
 		if (Builder) Builder->BuildApartment();
+	}
+
+	// 1.4) ГАСИМ ДЕФОЛТНЫЙ ДЕНЬ КАРТЫ.
+	// Пустой уровень UE создаёт DirectionalLight + SkyAtmosphere + SkyLight с
+	// ярким синим небом. Наша ночь (KvAtmosphere) не может их перебить: небо
+	// рисуется атмосферой с интенсивностью солнца, и в полночь было светло как днём.
+	// Без этого шага «23:47» в HUD и голубое небо на экране — одно и то же время.
+	{
+		int32 KilledLights = 0;
+		for (TActorIterator<ADirectionalLight> It(W); It; ++It)
+		{
+			// Наш лунный свет живёт внутри AKvAtmosphere, поэтому отдельные
+			// DirectionalLight на карте — всегда дефолтные. Гасим.
+			It->Destroy();
+			++KilledLights;
+		}
+		for (TActorIterator<ASkyAtmosphere> It(W); It; ++It) { It->Destroy(); }
+		for (TActorIterator<ASkyLight> It(W); It; ++It)      { It->Destroy(); }
+		// Экспоненциальный туман карты тоже дефолтный: наш живёт в KvAtmosphere.
+		for (TActorIterator<AExponentialHeightFog> It(W); It; ++It) { It->Destroy(); }
+
+		// Скай-сфера из дефолтной карты: серый шар размером с мир, изнутри он
+		// и даёт тот самый ровный синеватый фон вместо черноты за окнами.
+		for (TActorIterator<AStaticMeshActor> It(W); It; ++It)
+		{
+			const FString Label = It->GetActorNameOrLabel();
+			if (Label.Contains(TEXT("SkySphere")) || Label.Contains(TEXT("SM_SkySphere")))
+			{
+				It->Destroy();
+			}
+		}
+
+		if (KilledLights > 0)
+		{
+			UE_LOG(LogKvartira, Log, TEXT("атмосфера: погашено %d дефолтных DirectionalLight с карты"), KilledLights);
+		}
 	}
 
 	// 1.5) атмосфера: туман, лунный свет, пост-процесс
