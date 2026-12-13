@@ -248,23 +248,38 @@ void AKvGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 
 AActor* AKvGameMode::ChoosePlayerStart_Implementation(AController* Player)
 {
-	if (AActor* Found = Super::ChoosePlayerStart_Implementation(Player))
-	{
-		return Found;
-	}
-
-	// Пустая карта без PlayerStart: создаём точку старта здесь, иначе игрок
-	// останется без пешки и увидит пустоту с надписью «Spectating».
+	// НИКАКОГО Super первым шагом. Раньше здесь стояло
+	//     if (AActor* Found = Super::ChoosePlayerStart_Implementation(Player)) return Found;
+	// и Super с радостью возвращал дефолтный PlayerStart, который движок
+	// ставит в пустую карту в точке (0,0,0) — далеко за стенами квартиры.
+	// Это и был баг «начинаю снаружи»: собственный старт в спальне
+	// игнорировался, потому что Super успевал ответить первым.
 	UWorld* W = GetWorld();
 	if (!W) return nullptr;
 
-	// Только наш PlayerStart: чужой из дефолтной карты стоит вне квартиры.
+	// 1) наш PlayerStart — по тегу, затем по имени (метка только в редакторе)
 	for (TActorIterator<APlayerStart> It(W); It; ++It)
 	{
-		if (It->GetActorNameOrLabel().Contains(TEXT("KV_PlayerStart"))
-			|| It->ActorHasTag(TEXT("KV_PlayerStart"))) return *It;
+		if (It->ActorHasTag(TEXT("KV_PlayerStart"))) return *It;
+	}
+	for (TActorIterator<APlayerStart> It(W); It; ++It)
+	{
+		if (It->GetActorNameOrLabel().Contains(TEXT("KV_PlayerStart"))) return *It;
 	}
 
+	// 2) PlayerStart, который реально лежит ВНУТРИ квартиры
+	//    (между -300 и 700 по X, 0..1400 по Y, не выше потолка)
+	for (TActorIterator<APlayerStart> It(W); It; ++It)
+	{
+		const FVector L = It->GetActorLocation();
+		const bool bInside = L.X > -300.f && L.X < 700.f
+			&& L.Y > 0.f && L.Y < 1400.f
+			&& L.Z > -100.f && L.Z < 300.f;
+		if (bInside) return *It;
+	}
+
+	// 3) Ничего подходящего: точка из настроек проекта.
+	//    Всегда спавним — пустая карта иначе оставит игрока без пешки.
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	return W->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), StartLocation, StartRotation, Params);
