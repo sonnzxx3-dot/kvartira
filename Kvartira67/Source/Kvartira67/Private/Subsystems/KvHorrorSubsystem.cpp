@@ -42,6 +42,7 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	case 7: Duration = 1.10f; break;  // дыхание
 	case 8: Duration = 1.20f; break;  // луп сердцебиения
 	case 9: Duration = 4.00f; break;  // луп дыхания
+	case 10: Duration = 6.00f; break; // фоновый гул дома (луп)
 	default: break;
 	}
 
@@ -157,6 +158,28 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 				Sample = (Rnd.FRandRange(-1.f, 1.f) * 0.7f + Tone * 0.12f) * Env * 0.6f;
 			}
 			break;
+
+		case 10: // ФОН: гул дома — низкая сеть + еле слышный шум воздуха.
+			// Бесшовность обязательна: луп играет постоянно, и любой
+			// щелчок на стыке слышен как треск каждые 6 секунд.
+			// Поэтому все частоты кратны длительности: за 6 с фаза
+			// каждой синусоиды замыкается ровно в ноль.
+			{
+				// 50 Гц — фон электросети (кратно 1/6 с: 300 периодов)
+				const float Mains = FMath::Sin(2.f * PI * 50.f * T) * 0.10f;
+				// 100 Гц — «трансформатор» подъезда
+				const float Hum = FMath::Sin(2.f * PI * 100.f * T) * 0.045f;
+				// 16.67 Гц — 100 периодов за 6 с: очень низкое «дыхание» дома
+				const float Room = FMath::Sin(2.f * PI * (100.f / 6.f) * T) * 0.12f;
+				// Шум воздуха. Rnd недетерминирован, поэтому на стыке фазы
+				// не сходятся — гасим его в первых и последних 80 мс.
+				const float EdgeT = FMath::Min(T, Duration - T);
+				const float Gate = FMath::Clamp(EdgeT / 0.08f, 0.f, 1.f);
+				const float Air = Rnd.FRandRange(-1.f, 1.f) * 0.055f * Gate;
+
+				Sample = (Mains + Hum + Room) * 0.55f + Air;
+			}
+			break;
 		}
 
 		PCM[i] = static_cast<int16>(FMath::Clamp(Sample, -1.f, 1.f) * 32760.f);
@@ -225,6 +248,14 @@ void UKvHorrorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UKvHorrorSubsystem::Deinitialize()
 {
+	// Гасим все лупы вручную. Компоненты живут на UWorld, а не на этой
+	// подсистеме: при смене мира или её пересоздании они переживают
+	// владельца и продолжают играть «сами по себе» — сердце стучит,
+	// фон гудит уже в новом мире.
+	if (AmbientComp) { AmbientComp->Stop(); AmbientComp = nullptr; }
+	if (HeartComp)   { HeartComp->Stop();   HeartComp = nullptr; }
+	if (BreathComp)  { BreathComp->Stop();  BreathComp = nullptr; }
+
 	if (UWorld* W = GetWorld())
 	{
 		W->GetTimerManager().ClearTimer(MixTimer);
@@ -415,6 +446,9 @@ void UKvHorrorSubsystem::ResetHorror()
 		BreathComp->Stop();
 		BreathComp = nullptr;
 	}
+	// Фон не гасим в ResetHorror: он должен звучать и в новой игре.
+	// Только возвращаем базовую громкость — страх уже сброшен выше,
+	// UpdateMix сам опустит её до 0.28 в следующем тике.
 	if (UWorld* W = GetWorld())
 	{
 		W->GetTimerManager().ClearTimer(MixTimer);
@@ -425,6 +459,28 @@ void UKvHorrorSubsystem::ResetHorror()
 void UKvHorrorSubsystem::UpdateMix()
 {
 	if (bMuted) return;
+
+	// Фон запускаем ЛЕНИВО, из первого же тика микшера. В Initialize()
+	// это делать нельзя: подсистема создаётся раньше, чем мир готов
+	// играть звук, и CreateSound2D там вернёт nullptr.
+	if (!AmbientComp && GetWorld())
+	{
+		if (USoundBase* Loop = MakeProceduralSound(10))
+		{
+			AmbientComp = UGameplayStatics::CreateSound2D(GetWorld(), Loop, 0.f, 1.f, 0.f, nullptr, false, false);
+			if (AmbientComp)
+			{
+				AmbientComp->Play();
+			}
+		}
+	}
+	if (AmbientComp)
+	{
+		// Гул подрастает со страхом: в спокойной спальне он почти не
+		// слышен, а к финалу дом «гудит» в полную силу. Это дешёвый
+		// способ держать напряжение без единой ноты музыки.
+		AmbientComp->SetVolumeMultiplier(FMath::Lerp(0.28f, 0.62f, Fear));
+	}
 
 	// сердцебиение стартует само, как только страх поднимается выше порога;
 	// ассета может не быть — тогда играем синтезированный луп

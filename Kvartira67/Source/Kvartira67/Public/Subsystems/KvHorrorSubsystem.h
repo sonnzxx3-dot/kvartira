@@ -101,6 +101,13 @@ protected:
 	UPROPERTY() UAudioComponent* HeartComp = nullptr;
 	UPROPERTY() UAudioComponent* BreathComp = nullptr;
 
+	/**
+	 * Фоновый гул квартиры. До него в игре не было НИ ОДНОГО постоянного
+	 * звука: комната молчала, пока не сработает сюжетное событие, и
+	 * молчание читалось не как тишина, а как выключенный звук.
+	 */
+	UPROPERTY() UAudioComponent* AmbientComp = nullptr;
+
 	float Fear = 0.f;
 	float HeartRate = 0.22f;
 	/**
