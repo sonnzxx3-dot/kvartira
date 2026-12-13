@@ -137,6 +137,13 @@ protected:
 	bool bJournalVisible = false;
 	/** Плавность журнала: панель вспыхивала и пропадала одним кадром. */
 	float JournalAlpha = 0.f;
+	/**
+	 * Проявление экрана паузы. Включался мгновенно на 0.72 чёрного —
+	 * резкий обрыв из живого кадра в меню. Считается по РЕАЛЬНОМУ
+	 * времени, потому что на паузе игровое стоит в нуле.
+	 */
+	float PauseAlpha = 0.f;
+	double LastPauseRealTime = 0.0;
 	bool bEndingShown = false;
 	EKvEnding EndingKind = EKvEnding::None;
 
