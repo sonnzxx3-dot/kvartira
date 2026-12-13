@@ -20,7 +20,7 @@
 - `AKvApartmentBuilder` возводит те же стены и проёмы, что в веб-срезе (метры → сантиметры);
 - `UKvProcMaterials` генерирует текстуры обоев, паркета, линолеума, плитки и бетона в памяти;
 - `AKvAtmosphere` ставит туман, лунный свет и пост-процесс из кода;
-- `UKvInputConfig` собирает Enhanced Input на лету, если в Content нет IMC/IA;
+- управление — классический `UInputComponent`: оси и клавиши расписаны в `Config/DefaultInput.ini`, ни одного ассета Enhanced Input не нужно;
 - `AKvHud` рисует весь интерфейс Canvas-ом.
 
 Поэтому проект играется **сразу** после компиляции, без импорта ассетов и настройки карт.
@@ -33,6 +33,7 @@
 | «Проект требует UMG / Niagara / GeometryScripting» | То же самое: старая копия. Возьми свежую |
 | «Модуль собран другой версией движка» | ПКМ по `Kvartira67.uproject` → **Switch Unreal Engine version** → 5.8 |
 | **Target Upgrade Required** (`BuildSettingsVersion`) | В `Source/*.Target.cs` должно быть `BuildSettingsVersion.V7`. В UE 5.8 значение V6 не собирается |
+| Сборка падает, но окно UE не показывает ошибку | Запусти `BUILD_NOW.bat` — он вызывает UnrealBuildTool напрямую и печатает настоящие ошибки; полный лог ляжет в `BUILD_ERRORS.txt` |
 | «Missing Kvartira67 Modules» | Это нормальный диалог первой сборки. Жми **Yes** — UE соберёт модуль. Нужен VS2022 с C++ |
 | Ошибка `MSB3073` / «не найден cl.exe» | Доустановить в Visual Studio Installer компонент «Разработка игр на C++» + Windows SDK |
 | Открылся пустой тёмный уровень | Это нормально: квартира строится при нажатии Play, в редакторе её не видно |
