@@ -158,6 +158,18 @@ private:
 
 	FTimerHandle KnockTimerA, KnockTimerB, ClockJitterTimer, FinalTimer, WakeTimer;
 
+	// Отложенные реплики. Раньше это были ЛОКАЛЬНЫЕ переменные внутри лямбд:
+	// их никто не мог отменить, и после «Пройти снова» в новую игру прилетали
+	// субтитры и спавны из прошлой сессии («В конце коридора кто-то стоял»,
+	// «Ещё раз. Дважды», записка на зеркале).
+	FTimerHandle HallFigureTimer;    // фигура в конце коридора
+	FTimerHandle KnockDelayTimer;    // стук после осмотра часов
+	FTimerHandle MirrorLineTimer;    // вторая реплика зеркала
+	FTimerHandle NoteSpawnTimer;     // появление записки
+	FTimerHandle DoorWarnTimer;      // «дверь в спальню ещё открыта»
+	FTimerHandle EndingDelayTimer;   // карточка концовки
+	FTimerHandle FigureHideTimer;    // фигура в коридоре исчезает
+
 	// одноразовые зоны
 	bool bHallEntered = false;
 	bool bKitchenEntered = false;
