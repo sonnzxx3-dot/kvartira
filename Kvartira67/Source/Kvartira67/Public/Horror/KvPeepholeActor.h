@@ -55,8 +55,9 @@ public:
 protected:
 	bool bLooking = false;
 	float LookTime = 0.f;
-	FVector PreLocation;
-	FRotator PreRotation;
-	float PreFov = 90.f;
-	FTransform PreTransform;
+	/**
+	 * Состояние «до глазка» целиком лежит на персонаже (PrePeepholeTransform
+	 * в AKvCharacter). Здесь дублировать его не нужно: три поля годами
+	 * копились, но ни разу не читались — только (void)-заглушки от warning'ов.
+	 */
 };

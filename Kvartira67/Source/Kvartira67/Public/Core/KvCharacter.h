@@ -65,8 +65,12 @@ protected:
 	void SprintStarted();
 	void SprintStopped();
 
-	void UpdateBreathing(float DeltaSeconds);
-	void UpdateHeadBob(float DeltaSeconds);
+	/**
+	 * Дыхание + шаг ОДНИМ расчётом. Две отдельные функции писали в
+	 * Camera->SetRelativeLocation подряд, и вторая затирала первую:
+	 * дыхание исчезало на ходу, а стоящий герой не дышал.
+	 */
+	void UpdateCameraMotion(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira") UCameraComponent* Camera = nullptr;
 

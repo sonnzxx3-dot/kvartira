@@ -58,11 +58,6 @@ void AKvPeepholeActor::LookIn(AKvCharacter* Who)
 {
 	if (!Who || !Who->GetCamera()) return;
 
-	PreTransform = Who->GetActorTransform();
-	PreLocation = Who->GetCamera()->GetComponentLocation();
-	PreRotation = Who->GetCamera()->GetComponentRotation();
-	PreFov = Who->GetCamera()->FieldOfView;
-	(void)PreLocation; (void)PreRotation; (void)PreFov;
 
 	const FRotator EyeRot = EyeAnchor ? EyeAnchor->GetComponentRotation() : FRotator(0.f, EyeYaw, 0.f);
 	Who->EnterPeepholeView(EyeAnchor ? EyeAnchor->GetComponentLocation() : GetActorLocation(), EyeRot, PeepholeFov);
