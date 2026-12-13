@@ -290,6 +290,32 @@ void AKvCharacter::StartFinalFall()
 	SetFrozen(true);
 	// камера должна «осесть» — управление взглядом здесь уже не нужно
 	Camera->bUsePawnControlRotation = false;
+
+	// Запоминаем исходный взгляд: EndFinalFall вернёт ровно его, а не
+	// арифметическую компенсацию. Так порядок вызовов на рестарте
+	// перестаёт иметь значение — это надёжнее любых -150°.
+	if (AController* Ctrl = GetController())
+	{
+		FallRestoreYaw = Ctrl->GetControlRotation().Yaw;
+	}
+
+	// ОСЕДАНИЕ — ЛИЦОМ В КОМНАТУ, А НЕ В СТЕНУ.
+	// Герой стоит вплотную к зеркалу (X=6.09 при стене X=6.2), поэтому
+	// падение с сохранением взгляда давало камеру, уткнутую в стену:
+	// игрок видел только пол и обои, а фигура, которая в этот момент
+	// входит в комнату, оставалась у него за спиной и не попадала
+	// в кадр НИКОГДА. Кульминация игры проходила без монстра.
+	//
+	// Разворачиваем упавшего на 150°: он оседает на пол лицом к комнате,
+	// и фигура оказывается прямо в поле зрения — то есть ровно то, что
+	// обещает реплика «В зеркале стоит не ты».
+	if (AController* Ctrl = GetController())
+	{
+		const FRotator Cur = Ctrl->GetControlRotation();
+		// 150°, не 180: строго назад — читается как «камеру развернули
+		// скриптом». 150° оставляет диагональ, будто он повернул голову.
+		Ctrl->SetControlRotation(FRotator(Cur.Pitch, Cur.Yaw + 150.f, 0.f));
+	}
 }
 
 void AKvCharacter::EndFinalFall()
@@ -309,8 +335,24 @@ void AKvCharacter::EndFinalFall()
 	CamRoll = 0.f;
 	if (AController* Ctrl = GetController())
 	{
+		// Yaw здесь НЕ трогаем.
+		//
+		// Сначала я откатывал его на 150° назад (компенсация разворота
+		// из StartFinalFall) — и этим ломал рестарт: в HandleRestart
+		// EndFinalFall вызывается ПОСЛЕ PlacePawnAtStart, то есть
+		// вычитал 150° из уже правильного стартового yaw. Герой
+		// просыпался в постели, глядя в стену в полутора метрах.
+		//
+		// Правильное разделение: StartFinalFall разворачивает, а
+		// возвращать взгляд должен тот, кто ставит героя на место, —
+		// PlacePawnAtStart со своим StartRot. Здесь сбрасываем только
+		// то, что принадлежит падению: наклон и крен.
 		const FRotator Cur = Ctrl->GetControlRotation();
-		Ctrl->SetControlRotation(FRotator(Cur.Pitch, Cur.Yaw, 0.f));
+		// Восстанавливаем ЗАПОМНЕННЫЙ взгляд, а не вычитаем 150°.
+		// Любая арифметика здесь зависела бы от порядка вызовов
+		// относительно PlacePawnAtStart — и уже один раз на этом
+		// сломала рестарт.
+		Ctrl->SetControlRotation(FRotator(-4.f, FallRestoreYaw, 0.f));
 	}
 	// оседающая камера успела прижать тело — возвращаем нормальную высоту
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
