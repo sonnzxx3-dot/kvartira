@@ -1,4 +1,4 @@
-#include "World/KvProcMaterials.h"
+﻿#include "World/KvProcMaterials.h"
 #include "Kvartira67.h"
 
 #include "Engine/Texture2D.h"
@@ -151,21 +151,21 @@ UTexture2D* UKvProcMaterials::MakeTexture(int32 Size, const FColor& Base, const 
 	return Tex;
 }
 
-UMaterialInterface* UKvProcMaterials::TryLoadContentMaterial(EPalette Palette)
+UMaterialInterface* UKvProcMaterials::TryLoadContentMaterial(EKvPalette Palette)
 {
 	const TCHAR* Name = nullptr;
 	switch (Palette)
 	{
-	case EPalette::WallHall:     Name = TEXT("M_WallHall"); break;
-	case EPalette::WallBedroom:  Name = TEXT("M_WallBedroom"); break;
-	case EPalette::WallKitchen:  Name = TEXT("M_WallKitchen"); break;
-	case EPalette::Parlor:       Name = TEXT("M_Parquet"); break;
-	case EPalette::Linoleum:     Name = TEXT("M_Linoleum"); break;
-	case EPalette::Tile:         Name = TEXT("M_Tile"); break;
-	case EPalette::Concrete:     Name = TEXT("M_Concrete"); break;
-	case EPalette::Door:         Name = TEXT("M_Door"); break;
-	case EPalette::DoorEntrance: Name = TEXT("M_DoorEntrance"); break;
-	case EPalette::Ceiling:      Name = TEXT("M_Ceiling"); break;
+	case EKvPalette::WallHall:     Name = TEXT("M_WallHall"); break;
+	case EKvPalette::WallBedroom:  Name = TEXT("M_WallBedroom"); break;
+	case EKvPalette::WallKitchen:  Name = TEXT("M_WallKitchen"); break;
+	case EKvPalette::Parlor:       Name = TEXT("M_Parquet"); break;
+	case EKvPalette::Linoleum:     Name = TEXT("M_Linoleum"); break;
+	case EKvPalette::Tile:         Name = TEXT("M_Tile"); break;
+	case EKvPalette::Concrete:     Name = TEXT("M_Concrete"); break;
+	case EKvPalette::Door:         Name = TEXT("M_Door"); break;
+	case EKvPalette::DoorEntrance: Name = TEXT("M_DoorEntrance"); break;
+	case EKvPalette::Ceiling:      Name = TEXT("M_Ceiling"); break;
 	}
 	if (!Name) return nullptr;
 
@@ -173,7 +173,7 @@ UMaterialInterface* UKvProcMaterials::TryLoadContentMaterial(EPalette Palette)
 	return LoadObject<UMaterialInterface>(nullptr, *Path);
 }
 
-UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EPalette Palette)
+UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EKvPalette Palette)
 {
 	// базовый материал движка с параметром цвета: /Engine/BasicShapes/BasicShapeMaterial
 	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
@@ -199,16 +199,16 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EPalette Palette)
 	FLinearColor Tint(1.f, 1.f, 1.f, 1.f);
 	switch (Palette)
 	{
-	case EPalette::WallHall:     Tint = FLinearColor(0.52f, 0.44f, 0.33f); break;
-	case EPalette::WallBedroom:  Tint = FLinearColor(0.49f, 0.42f, 0.36f); break;
-	case EPalette::WallKitchen:  Tint = FLinearColor(0.46f, 0.48f, 0.39f); break;
-	case EPalette::Parlor:       Tint = FLinearColor(0.26f, 0.17f, 0.10f); break;
-	case EPalette::Linoleum:     Tint = FLinearColor(0.42f, 0.38f, 0.25f); break;
-	case EPalette::Tile:         Tint = FLinearColor(0.55f, 0.55f, 0.52f); break;
-	case EPalette::Concrete:     Tint = FLinearColor(0.30f, 0.30f, 0.28f); break;
-	case EPalette::Door:         Tint = FLinearColor(0.28f, 0.20f, 0.13f); break;
-	case EPalette::DoorEntrance: Tint = FLinearColor(0.20f, 0.14f, 0.10f); break;
-	case EPalette::Ceiling:      Tint = FLinearColor(0.72f, 0.70f, 0.64f); break;
+	case EKvPalette::WallHall:     Tint = FLinearColor(0.52f, 0.44f, 0.33f); break;
+	case EKvPalette::WallBedroom:  Tint = FLinearColor(0.49f, 0.42f, 0.36f); break;
+	case EKvPalette::WallKitchen:  Tint = FLinearColor(0.46f, 0.48f, 0.39f); break;
+	case EKvPalette::Parlor:       Tint = FLinearColor(0.26f, 0.17f, 0.10f); break;
+	case EKvPalette::Linoleum:     Tint = FLinearColor(0.42f, 0.38f, 0.25f); break;
+	case EKvPalette::Tile:         Tint = FLinearColor(0.55f, 0.55f, 0.52f); break;
+	case EKvPalette::Concrete:     Tint = FLinearColor(0.30f, 0.30f, 0.28f); break;
+	case EKvPalette::Door:         Tint = FLinearColor(0.28f, 0.20f, 0.13f); break;
+	case EKvPalette::DoorEntrance: Tint = FLinearColor(0.20f, 0.14f, 0.10f); break;
+	case EKvPalette::Ceiling:      Tint = FLinearColor(0.72f, 0.70f, 0.64f); break;
 	}
 
 	MID->SetVectorParameterValue(FName("Color"), Tint);
@@ -219,16 +219,16 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EPalette Palette)
 	int32 Kind = 4; // бетон по умолчанию
 	switch (Palette)
 	{
-	case EPalette::WallHall:     Base = FColor(150, 130, 100); Dark = FColor(120, 102, 76);  Light = FColor(190, 172, 140); Kind = 0; break;
-	case EPalette::WallBedroom:  Base = FColor(145, 128, 112); Dark = FColor(112, 98, 88);   Light = FColor(180, 164, 148); Kind = 0; break;
-	case EPalette::WallKitchen:  Base = FColor(140, 145, 122); Dark = FColor(110, 115, 96);  Light = FColor(170, 175, 154); Kind = 0; break;
-	case EPalette::Parlor:       Base = FColor(92, 64, 42);    Dark = FColor(60, 40, 26);     Light = FColor(130, 96, 66);   Kind = 1; break;
-	case EPalette::Linoleum:     Base = FColor(118, 110, 82);  Dark = FColor(92, 86, 62);     Light = FColor(150, 142, 112); Kind = 2; break;
-	case EPalette::Tile:         Base = FColor(168, 166, 158); Dark = FColor(140, 138, 130);  Light = FColor(196, 194, 186); Kind = 3; break;
-	case EPalette::Concrete:     Base = FColor(104, 102, 96);  Dark = FColor(78, 76, 72);     Light = FColor(136, 134, 128); Kind = 4; break;
-	case EPalette::Door:         Base = FColor(96, 70, 46);    Dark = FColor(70, 50, 32);     Light = FColor(124, 96, 66);   Kind = 1; break;
-	case EPalette::DoorEntrance: Base = FColor(72, 50, 36);    Dark = FColor(52, 36, 26);     Light = FColor(96, 70, 50);    Kind = 4; break;
-	case EPalette::Ceiling:      Base = FColor(200, 196, 186); Dark = FColor(176, 172, 162);  Light = FColor(220, 216, 208); Kind = 4; break;
+	case EKvPalette::WallHall:     Base = FColor(150, 130, 100); Dark = FColor(120, 102, 76);  Light = FColor(190, 172, 140); Kind = 0; break;
+	case EKvPalette::WallBedroom:  Base = FColor(145, 128, 112); Dark = FColor(112, 98, 88);   Light = FColor(180, 164, 148); Kind = 0; break;
+	case EKvPalette::WallKitchen:  Base = FColor(140, 145, 122); Dark = FColor(110, 115, 96);  Light = FColor(170, 175, 154); Kind = 0; break;
+	case EKvPalette::Parlor:       Base = FColor(92, 64, 42);    Dark = FColor(60, 40, 26);     Light = FColor(130, 96, 66);   Kind = 1; break;
+	case EKvPalette::Linoleum:     Base = FColor(118, 110, 82);  Dark = FColor(92, 86, 62);     Light = FColor(150, 142, 112); Kind = 2; break;
+	case EKvPalette::Tile:         Base = FColor(168, 166, 158); Dark = FColor(140, 138, 130);  Light = FColor(196, 194, 186); Kind = 3; break;
+	case EKvPalette::Concrete:     Base = FColor(104, 102, 96);  Dark = FColor(78, 76, 72);     Light = FColor(136, 134, 128); Kind = 4; break;
+	case EKvPalette::Door:         Base = FColor(96, 70, 46);    Dark = FColor(70, 50, 32);     Light = FColor(124, 96, 66);   Kind = 1; break;
+	case EKvPalette::DoorEntrance: Base = FColor(72, 50, 36);    Dark = FColor(52, 36, 26);     Light = FColor(96, 70, 50);    Kind = 4; break;
+	case EKvPalette::Ceiling:      Base = FColor(200, 196, 186); Dark = FColor(176, 172, 162);  Light = FColor(220, 216, 208); Kind = 4; break;
 	}
 
 	if (UTexture2D* Tex = MakeTexture(256, Base, Dark, Light, Kind, static_cast<int32>(Palette) + 17))
@@ -240,7 +240,7 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EPalette Palette)
 	return MID;
 }
 
-UMaterialInterface* UKvProcMaterials::Get(EPalette Palette)
+UMaterialInterface* UKvProcMaterials::Get(EKvPalette Palette)
 {
 	const uint8 Key = static_cast<uint8>(Palette);
 	if (UMaterialInterface** Found = GCache.Find(Key))
@@ -257,7 +257,7 @@ UMaterialInterface* UKvProcMaterials::Get(EPalette Palette)
 	if (Result)
 	{
 		GCache.Add(Key, Result);
-		if (Palette == EPalette::WallHall)
+		if (Palette == EKvPalette::WallHall)
 		{
 			UE_LOG(LogKvartira, Log, TEXT("материалы: Content/Materials пуст — работаю на процедурных"));
 		}

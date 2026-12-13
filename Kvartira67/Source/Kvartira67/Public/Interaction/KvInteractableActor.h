@@ -5,6 +5,8 @@
 #include "Interaction/KvInteractable.h"
 #include "KvInteractableActor.generated.h"
 
+class AKvCharacter;
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FKvInteracted, AKvCharacter*, Who);
 
 /**

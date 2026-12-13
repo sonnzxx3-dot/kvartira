@@ -1,4 +1,4 @@
-#include "World/KvApartmentBuilder.h"
+﻿#include "World/KvApartmentBuilder.h"
 #include "World/KvDoorActor.h"
 #include "World/KvFlickerLight.h"
 #include "Interaction/KvInteractableActor.h"
@@ -30,9 +30,9 @@ AKvApartmentBuilder::AKvApartmentBuilder()
 void AKvApartmentBuilder::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-
-	// в редакторе тоже строим — чтобы планировка была видна без Play
-	BuildApartment();
+	// Здесь НЕ строим: OnConstruction вызывается внутри SpawnActor, и вложенный
+	// SpawnActor (стены, лампы) на этом этапе даёт пропущенные или пустые акторы.
+	// Квартиру собирает BeginPlay / явный вызов из гейммода.
 }
 
 void AKvApartmentBuilder::BeginPlay()
@@ -53,18 +53,18 @@ UMaterialInterface* AKvApartmentBuilder::LoadMaterialByName(const TCHAR* Name, U
 	if (Fallback) return Fallback;
 
 	// сопоставляем имя материала с палитрой процедурных
-	struct FMap { const TCHAR* Name; UKvProcMaterials::EPalette Pal; };
+	struct FMap { const TCHAR* Name; EKvPalette Pal; };
 	static const FMap Map[] = {
-		{ TEXT("M_Wall"),         UKvProcMaterials::EPalette::WallHall },
-		{ TEXT("M_WallHall"),     UKvProcMaterials::EPalette::WallHall },
-		{ TEXT("M_WallBedroom"),  UKvProcMaterials::EPalette::WallBedroom },
-		{ TEXT("M_WallKitchen"),  UKvProcMaterials::EPalette::WallKitchen },
-		{ TEXT("M_Floor"),        UKvProcMaterials::EPalette::Parlor },
-		{ TEXT("M_Parquet"),      UKvProcMaterials::EPalette::Parlor },
-		{ TEXT("M_Ceiling"),      UKvProcMaterials::EPalette::Ceiling },
-		{ TEXT("M_Concrete"),     UKvProcMaterials::EPalette::Concrete },
-		{ TEXT("M_Door"),         UKvProcMaterials::EPalette::Door },
-		{ TEXT("M_DoorEntrance"), UKvProcMaterials::EPalette::DoorEntrance },
+		{ TEXT("M_Wall"),         EKvPalette::WallHall },
+		{ TEXT("M_WallHall"),     EKvPalette::WallHall },
+		{ TEXT("M_WallBedroom"),  EKvPalette::WallBedroom },
+		{ TEXT("M_WallKitchen"),  EKvPalette::WallKitchen },
+		{ TEXT("M_Floor"),        EKvPalette::Parlor },
+		{ TEXT("M_Parquet"),      EKvPalette::Parlor },
+		{ TEXT("M_Ceiling"),      EKvPalette::Ceiling },
+		{ TEXT("M_Concrete"),     EKvPalette::Concrete },
+		{ TEXT("M_Door"),         EKvPalette::Door },
+		{ TEXT("M_DoorEntrance"), EKvPalette::DoorEntrance },
 	};
 
 	for (const FMap& M : Map)
@@ -91,7 +91,9 @@ AActor* AKvApartmentBuilder::Box(const FString& Name, const FVector& CenterM, co
 
 	UStaticMeshComponent* C = A->GetStaticMeshComponent();
 	C->SetStaticMesh(Cube);
-	C->SetMobility(EComponentMobility::Static);
+	// Мир строится в рантайме: статичный компонент, появившийся после старта,
+	// в большинстве сборок просто не отрисуется. Только Movable.
+	C->SetMobility(EComponentMobility::Movable);
 	C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	C->SetCollisionProfileName(TEXT("BlockAll"));
 	C->SetCastShadow(true);
@@ -146,7 +148,8 @@ AKvFlickerLight* AKvApartmentBuilder::Lamp(const FString& Name, const FVector& L
 	L->FlickerAmount = bFlicker ? 0.22f : 0.f;
 	L->bHasDropouts = bDropouts;
 	L->Light->SetIntensity(Intensity);
-	L->Light->SetAttenuationRadius(Radius);
+	// Radius приходит в метрах — в движке это сантиметры, иначе свет живёт в 6 см
+	L->Light->SetAttenuationRadius(Radius * K);
 	L->Light->SetTemperature(Temp);
 	return L;
 }
@@ -173,7 +176,9 @@ AKvDoorActor* AKvApartmentBuilder::Door(const FString& Name, const FVector& LocM
 		{
 			D->Leaf->SetStaticMesh(Cube);
 			// петля у косяка: полотно уходит вбок на половину ширины и вниз на половину высоты
-			D->Leaf->SetRelativeLocation(FVector(0.f, 43.f, 101.f));
+			// Hinge висит на высоте петли (1.97 м). Полотно — 86×202 см от пола:
+			// вниз на половину высоты минус 5 см зазора, вбок на половину ширины.
+			D->Leaf->SetRelativeLocation(FVector(0.f, 43.f, -101.f));
 			D->Leaf->SetRelativeScale3D(FVector(0.06f, 0.86f, 2.02f));
 			if (Mat) D->Leaf->SetMaterial(0, Mat);
 		}
@@ -200,7 +205,7 @@ AKvInteractableActor* AKvApartmentBuilder::Prop(const FString& Name, const FVect
 		// 6 x 22 x 22 см: часы, выключатель, записка — мелкий предмет на стене
 		P->Mesh->SetStaticMesh(Cube);
 		P->Mesh->SetRelativeScale3D(FVector(0.06f, 0.22f, 0.22f));
-		UMaterialInterface* Mat = UKvProcMaterials::Get(UKvProcMaterials::EPalette::Door);
+		UMaterialInterface* Mat = UKvProcMaterials::Get(EKvPalette::Door);
 		if (Mat) P->Mesh->SetMaterial(0, Mat);
 	}
 	return P;
@@ -243,16 +248,36 @@ void AKvApartmentBuilder::BuildApartment()
 	{
 		const FString RoomName(R.Name);
 		UMaterialInterface* FloorMat = nullptr;
-		if (RoomName == TEXT("Kitchen"))      FloorMat = UKvProcMaterials::Get(UKvProcMaterials::EPalette::Linoleum);
-		else if (RoomName == TEXT("Bath"))    FloorMat = UKvProcMaterials::Get(UKvProcMaterials::EPalette::Tile);
-		else if (RoomName == TEXT("Storage")) FloorMat = UKvProcMaterials::Get(UKvProcMaterials::EPalette::Concrete);
-		else                                  FloorMat = UKvProcMaterials::Get(UKvProcMaterials::EPalette::Parlor);
+		if (RoomName == TEXT("Kitchen"))      FloorMat = UKvProcMaterials::Get(EKvPalette::Linoleum);
+		else if (RoomName == TEXT("Bath"))    FloorMat = UKvProcMaterials::Get(EKvPalette::Tile);
+		else if (RoomName == TEXT("Storage")) FloorMat = UKvProcMaterials::Get(EKvPalette::Concrete);
+		else                                  FloorMat = UKvProcMaterials::Get(EKvPalette::Parlor);
 
 		Slab(FString::Printf(TEXT("Floor_%s"), R.Name), R.X1, R.Y1, R.X2, R.Y2, -0.05f, false, FloorMat);
 		Slab(FString::Printf(TEXT("Ceil_%s"), R.Name), R.X1, R.Y1, R.X2, R.Y2, 2.85f, true);
 	}
-	Slab(TEXT("Floor_Stair"), -1.5f, 13.5f, 3.5f, 18.f, -0.23f, false, UKvProcMaterials::Get(UKvProcMaterials::EPalette::Concrete));
+	Slab(TEXT("Floor_Stair"), -1.5f, 13.5f, 3.5f, 18.f, -0.23f, false, UKvProcMaterials::Get(EKvPalette::Concrete));
 	Slab(TEXT("Ceil_Stair"), -1.5f, 13.5f, 3.5f, 18.f, 5.25f, true);
+
+	// ---------- плита-подложка: страховка от «дырок» между полами и провалов
+	// в пустой карте. 20 см бетона под всей планировкой.
+	Box(TEXT("Subfloor"), FVector(2.0f, 9.0f, -0.35f), FVector(12.6f, 19.4f, 0.20f),
+		UKvProcMaterials::Get(EKvPalette::Concrete));
+
+	// ---------- перемычки над проёмами (2.02..2.80 м): без них дверь — это проём
+	// от пола до потолка, и свет из коридора бьёт в спальню стеной.
+	auto Lintel = [this](const TCHAR* Name, float X1, float Y1, float X2, float Y2)
+	{
+		const bool bHoriz = FMath::Abs(X2 - X1) >= FMath::Abs(Y2 - Y1);
+		const float T = 0.16f;
+		const float SX = bHoriz ? FMath::Abs(X2 - X1) : T;
+		const float SY = bHoriz ? T : FMath::Abs(Y2 - Y1);
+		Box(Name, FVector((X1 + X2) * 0.5f, (Y1 + Y2) * 0.5f, 2.41f), FVector(SX, SY, 0.78f),
+			UKvProcMaterials::Get(EKvPalette::WallHall));
+	};
+	Lintel(TEXT("Lintel_Living"),   0.55f, 4.5f, 1.45f, 4.5f);
+	Lintel(TEXT("Lintel_Bedroom"),  2.0f, 10.6f, 2.0f, 11.4f);
+	Lintel(TEXT("Lintel_Entrance"), 0.45f, 13.5f, 1.35f, 13.5f);
 
 	// ---------- стены: те же проёмы, что в веб-срезе
 	int32 W = 0;
@@ -266,8 +291,8 @@ void AKvApartmentBuilder::BuildApartment()
 	WallN(0.f, 4.5f, 0.55f, 4.5f); WallN(1.45f, 4.5f, 2.f, 4.5f); WallN(2.f, 4.5f, 5.f, 4.5f);
 	WallN(5.f, 0.f, 5.f, 4.5f);
 	// коридор
-	WallN(0.f, 4.5f, 0.f, 6.f); WallN(0.f, 7.3f, 0.f, 8.1f); WallN(0.f, 9.6f, 0.f, 10.4f); WallN(0.f, 11.2f, 0.f, 13.5f);
-	WallN(2.f, 5.2f, 2.f, 6.f); WallN(2.f, 6.f, 2.f, 10.6f); WallN(2.f, 11.4f, 2.f, 13.5f);
+	WallN(0.f, 4.5f, 0.f, 6.f); WallN(0.f, 7.3f, 0.f, 9.6f); WallN(0.f, 9.6f, 0.f, 10.4f); WallN(0.f, 11.2f, 0.f, 13.5f);
+	WallN(2.f, 5.6f, 2.f, 6.f); WallN(2.f, 6.f, 2.f, 10.6f); WallN(2.f, 11.4f, 2.f, 13.5f);
 	WallN(0.f, 13.5f, 0.45f, 13.5f); WallN(1.35f, 13.5f, 2.f, 13.5f);
 	// кухня
 	WallN(6.f, 4.5f, 6.f, 6.4f); WallN(6.f, 8.6f, 6.f, 9.5f); WallN(2.f, 9.5f, 6.f, 9.5f);
@@ -289,27 +314,59 @@ void AKvApartmentBuilder::BuildApartment()
 	}
 
 	// ---------- свет
-	Lamp(TEXT("Lamp_Hall_Mid"),   FVector(1.0f, 9.0f, 2.5f),   95.f, 6.5f, 2700.f, true,  false);
-	Lamp(TEXT("Lamp_Hall_Far"),   FVector(1.0f, 12.6f, 2.5f),  75.f, 6.0f, 2700.f, true,  false);
-	Lamp(TEXT("Lamp_Kitchen"),    FVector(4.4f, 7.2f, 2.35f),  85.f, 7.0f, 2900.f, true,  false);
-	Lamp(TEXT("Lamp_Bedroom"),    FVector(4.1f, 11.8f, 2.45f), 80.f, 7.0f, 2800.f, false, false);
-	Lamp(TEXT("Lamp_Nightstand"), FVector(5.9f, 12.3f, 0.95f), 28.f, 3.4f, 2300.f, false, false);
-	Lamp(TEXT("Lamp_Living"),     FVector(4.55f, 3.65f, 1.85f),70.f, 6.5f, 2700.f, false, false);
-	Lamp(TEXT("Lamp_Stair"),      FVector(1.0f, 15.4f, 2.1f),  150.f, 9.0f, 3000.f, false, true);
-	Lamp(TEXT("Moon_Bedroom"),    FVector(2.0f, 13.7f, 1.9f),  45.f, 6.0f, 8200.f, false, false);
-	Lamp(TEXT("Moon_Kitchen"),    FVector(5.6f, 7.5f, 1.9f),   38.f, 6.0f, 8200.f, false, false);
+	// Свет в канделах (cd): точка 2000+ на 2.5 м — это уже «фонарь», а не лампа.
+	// Радиус — метры, билдер сам переводит в сантиметры.
+	Lamp(TEXT("Lamp_Hall_Mid"),   FVector(1.0f, 9.0f, 2.55f),   110.f, 5.0f, 2700.f, true,  false);
+	Lamp(TEXT("Lamp_Hall_Far"),   FVector(1.0f, 12.4f, 2.55f),   85.f, 4.6f, 2700.f, true,  false);
+	Lamp(TEXT("Lamp_Kitchen"),    FVector(4.4f, 7.2f, 2.45f),    95.f, 5.2f, 2900.f, true,  false);
+	Lamp(TEXT("Lamp_Bedroom"),    FVector(4.1f, 11.8f, 2.50f),   80.f, 5.0f, 2800.f, false, false);
+	Lamp(TEXT("Lamp_Nightstand"), FVector(5.75f, 12.35f, 1.05f), 22.f, 2.2f, 2300.f, false, false);
+	Lamp(TEXT("Lamp_Living"),     FVector(4.4f, 3.4f, 1.95f),    70.f, 4.8f, 2700.f, false, false);
+	Lamp(TEXT("Lamp_Stair"),      FVector(1.0f, 15.4f, 2.6f),   160.f, 7.0f, 3000.f, false, true);
+	// «Луна» в окнах: холодные пятна на полу спальни и кухни
+	Lamp(TEXT("Moon_Bedroom"),    FVector(2.45f, 13.15f, 1.9f),  38.f, 3.4f, 8200.f, false, false);
+	Lamp(TEXT("Moon_Kitchen"),    FVector(5.7f, 7.6f, 1.9f),     32.f, 3.2f, 8200.f, false, false);
+
+	// ---------- плафоны: маленький кубик под потолком, из которого идёт свет
+	{
+		struct FLampHead { const TCHAR* Name; float X, Y, Z; };
+		const FLampHead Heads[] = {
+			{ TEXT("Plafond_HallMid"),   1.0f, 9.0f, 2.66f },
+			{ TEXT("Plafond_HallFar"),   1.0f, 12.4f, 2.66f },
+			{ TEXT("Plafond_Kitchen"),   4.4f, 7.2f, 2.60f },
+			{ TEXT("Plafond_Bedroom"),   4.1f, 11.8f, 2.62f },
+			{ TEXT("Plafond_Stair"),     1.0f, 15.4f, 2.72f },
+		};
+		for (const FLampHead& H : Heads)
+		{
+			Box(FString::Printf(TEXT("%s"), H.Name), FVector(H.X, H.Y, H.Z), FVector(0.28f, 0.28f, 0.10f),
+				UKvProcMaterials::Get(EKvPalette::Ceiling));
+		}
+	}
 
 	// ---------- интерактив
-	Prop(TEXT("KV_Clock"),  FVector(5.55f, 7.9f, 1.8f),   TEXT("clock_kitchen"), TEXT("Посмотреть на часы"));
-	Prop(TEXT("KV_Mirror"), FVector(6.05f, 11.5f, 1.5f),  TEXT("mirror_bed"),    TEXT("Посмотреть в зеркало"));
-	Prop(TEXT("KV_Note"),   FVector(5.98f, 11.5f, 1.47f), TEXT("note"),          TEXT("Прочитать записку"));
-	Prop(TEXT("KV_Switch"), FVector(2.14f, 12.3f, 1.3f),  TEXT("switch"),        TEXT("Выключатель"));
+	// Предметы висят НА стене, а не внутри неё: стена 16 см, значит центр
+	// предмета на 8+3 = 11 см внутрь от осевой линии стены.
+	Prop(TEXT("KV_Clock"),  FVector(5.89f, 7.90f, 1.80f), TEXT("clock_kitchen"), TEXT("Посмотреть на часы"));
+	Prop(TEXT("KV_Mirror"), FVector(6.09f, 11.90f, 1.55f), TEXT("mirror_bed"),   TEXT("Посмотреть в зеркало"));
+	Prop(TEXT("KV_Switch"), FVector(2.11f, 12.30f, 1.30f), TEXT("switch"),        TEXT("Выключатель"));
 
-	Door(TEXT("KV_Door_Living"),   FVector(0.55f, 4.5f, 1.02f),   0.f, TEXT("door_living"),   false);
-	Door(TEXT("KV_Door_Bedroom"),  FVector(2.0f, 10.6f, 1.02f),   0.f, TEXT("door_bedroom"),  false);
-	Door(TEXT("KV_Door_Entrance"), FVector(0.9f, 13.5f, 1.02f),   0.f, TEXT("door_entrance"), true);
+	// Проёмы: зал 0.55..1.45 по X (стена вдоль X) → створка идёт по +X, yaw 90.
+	// Спальня 10.6..11.4 по Y (стена вдоль Y) → створка по +Y, yaw 0.
+	// Вход 0.45..1.35 по X (стена вдоль X) → створка по +X, yaw 90.
+	Door(TEXT("KV_Door_Living"),   FVector(1.45f, 4.5f, 0.f),   90.f, TEXT("door_living"),   false);
+	AKvDoorActor* BedroomDoor = Door(TEXT("KV_Door_Bedroom"), FVector(2.0f, 10.6f, 0.f), 0.f, TEXT("door_bedroom"), false);
+	if (BedroomDoor)
+	{
+		// Отрицательный угол открывает створку в +X, то есть внутрь спальни.
+		// Положительный распахивал её в коридор шириной 2 м — прямо в игрока.
+		BedroomDoor->OpenAngle = -88.f;
+	}
+	Door(TEXT("KV_Door_Entrance"), FVector(1.35f, 13.5f, 0.f),  90.f, TEXT("door_entrance"), true);
 
-	Peephole(FVector(0.9f, 13.56f, 1.5f), 90.f);
+	// глазок ставим чуть за стеной: камера должна оказаться на площадке, а не в коридоре.
+	// yaw 90 — взгляд вдоль +Y, наружу из квартиры.
+	Peephole(FVector(0.9f, 13.62f, 1.55f), 90.f);
 
 	UE_LOG(LogKvartira, Log, TEXT("квартира построена: %d стен, свет, интерактив"), W);
 }

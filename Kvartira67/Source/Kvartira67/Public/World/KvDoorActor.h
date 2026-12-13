@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Interaction/KvInteractableActor.h"
@@ -21,6 +21,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Interact_Implementation(AKvCharacter* Who) override;
 	virtual FText GetPromptText_Implementation() const override;
+	/** Полотно — реальная цель луча: корень двери стоит на полу, а ручка — на 1.1 м. */
+	virtual FVector GetInteractLocation_Implementation() const override;
 
 	UFUNCTION(BlueprintCallable) void SetOpen(bool bNewOpen, bool bInstant = false);
 	UFUNCTION(BlueprintCallable) void ToggleOpen();

@@ -22,6 +22,11 @@ public:
 
 	UFUNCTION(BlueprintCallable) void SetFlickerAmount(float Amount) { FlickerAmount = FMath::Clamp(Amount, 0.f, 1.f); }
 
+	/** Ритуал: свет гаснет. Запоминаем исходную яркость, иначе включить обратно нечем. */
+	UFUNCTION(BlueprintCallable) void Blackout();
+	UFUNCTION(BlueprintCallable) void RestoreBrightness();
+	UFUNCTION(BlueprintPure) bool IsBlackedOut() const { return SavedIntensity > 0.f; }
+
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Light") UPointLightComponent* Light = nullptr;
 
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Light") float BaseIntensity = 120.f;
@@ -34,4 +39,7 @@ protected:
 	float Phase = 0.f;
 	float DropoutTimer = 0.f;
 	float DropoutLeft = 0.f;
+	/** Яркость до затемнения; 0 — лампа не гасилась. */
+	float SavedIntensity = 0.f;
+	float SavedFlicker = 0.22f;
 };

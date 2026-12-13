@@ -1,10 +1,18 @@
 ﻿#include "Core/KvPlayerController.h"
 #include "Core/KvCharacter.h"
+#include "Camera/CameraComponent.h"
 #include "Interaction/KvInteractable.h"
 #include "UI/KvHud.h"
 #include "Subsystems/KvHorrorSubsystem.h"
+#include "Subsystems/KvStorySubsystem.h"
+#include "World/KvDoorActor.h"
+#include "World/KvFlickerLight.h"
+#include "World/KvAtmosphere.h"
+#include "Horror/KvCreature.h"
+#include "Horror/KvPeepholeActor.h"
 
 #include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 
 AKvPlayerController::AKvPlayerController()
@@ -16,7 +24,28 @@ AKvPlayerController::AKvPlayerController()
 
 AKvCharacter* AKvPlayerController::GetKvCharacter() const
 {
-	return Cast<AKvCharacter>(GetPawn());
+	// GetPawn() и Cast каждый кадр — дорого; кэш обновляем при смене пешки.
+	if (!CachedCharacter.IsValid() || CachedCharacter->GetController() != this)
+	{
+		CachedCharacter = Cast<AKvCharacter>(GetPawn());
+	}
+	return CachedCharacter.Get();
+}
+
+void AKvPlayerController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	CachedCharacter = Cast<AKvCharacter>(InPawn);
+	if (CachedCharacter.IsValid())
+	{
+		CachedCharacter->SetKvController(this);
+	}
+}
+
+void AKvPlayerController::OnUnPossess()
+{
+	CachedCharacter = nullptr;
+	Super::OnUnPossess();
 }
 
 void AKvPlayerController::BeginPlay()
@@ -30,6 +59,22 @@ void AKvPlayerController::BeginPlay()
 	SetShowMouseCursor(false);
 
 	// HUD рисуется Canvas-ом (AKvHud), виджеты не нужны
+
+	// Концовку рисует HUD: без этой подписки финальная карточка не появится никогда.
+	if (UKvStorySubsystem* Story = GetWorld() ? GetWorld()->GetSubsystem<UKvStorySubsystem>() : nullptr)
+	{
+		Story->OnEndingReached.AddDynamic(this, &AKvPlayerController::HandleEndingReached);
+	}
+}
+
+void AKvPlayerController::HandleEndingReached(EKvEnding Ending)
+{
+	bEndingReached = true;
+	SetInputLocked(true);
+	if (AKvHud* H = GetKvHud())
+	{
+		H->ShowEndingCard(Ending);
+	}
 }
 
 void AKvPlayerController::PlacePawnAtStart(const FVector& Location, const FRotator& Rotation)
@@ -39,15 +84,6 @@ void AKvPlayerController::PlacePawnAtStart(const FVector& Location, const FRotat
 		P->SetActorLocationAndRotation(Location, FRotator(0.f, Rotation.Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 		SetControlRotation(FRotator(-4.f, Rotation.Yaw, 0.f));
 	}
-}
-
-void AKvPlayerController::SetupInputComponent()
-{
-	Super::SetupInputComponent();
-
-	// Raw input заодно со Enhanced Input: точка-прицел не может «уйти» из центра.
-	InputComponent->BindAxisKey(EKeys::MouseX, this, &AKvPlayerController::OnMouseMove);
-	InputComponent->BindAxisKey(EKeys::MouseY, this, &AKvPlayerController::OnMouseMove);
 }
 
 void AKvPlayerController::Tick(float DeltaSeconds)
@@ -79,11 +115,6 @@ void AKvPlayerController::Tick(float DeltaSeconds)
 		FocusTimer = 0.f;
 		UpdateFocus();
 	}
-}
-
-void AKvPlayerController::OnMouseMove(float DeltaX, float DeltaY)
-{
-	(void)DeltaX; (void)DeltaY;
 }
 
 void AKvPlayerController::SetInputLocked(bool bLocked)
@@ -150,6 +181,22 @@ void AKvPlayerController::TryInteract()
 	AKvCharacter* Chr = GetKvCharacter();
 	if (!Chr) return;
 
+	// В режиме глазка игрок смотрит наружу — фокуса там нет по определению.
+	// E здесь обязана просто отвести камеру, иначе игрок застревает навсегда.
+	if (Chr->IsInPeepholeView())
+	{
+		if (UWorld* W = GetWorld())
+		{
+			for (TActorIterator<AKvPeepholeActor> It(W); It; ++It)
+			{
+				It->PullBack();
+				break;
+			}
+		}
+		if (AKvHud* H = GetKvHud()) H->SetPrompt(FText::GetEmpty());
+		return;
+	}
+
 	// Пересобираем фокус немедленно: игрок мог нажать E сразу после поворота,
 	// а троттлинг в Tick обновляет его только 10 раз в секунду.
 	UpdateFocus();
@@ -165,8 +212,74 @@ AKvHud* AKvPlayerController::GetKvHud() const
 	return Cast<AKvHud>(GetHUD());
 }
 
+void AKvPlayerController::StartOver()
+{
+	if (!bEndingReached) return;
+
+	// «Пройти снова» без перезагрузки уровня: OpenLevel в PIE/на безымянной карте
+	// ненадёжен, а сбросить состояние мира мы можем сами.
+	UWorld* W = GetWorld();
+	if (!W) return;
+
+	bEndingReached = false;
+	SetInputLocked(false);
+	if (AKvHud* H = GetKvHud())
+	{
+		H->HideEndingCard();
+	}
+
+	// свет и двери — в исходное положение
+	for (TActorIterator<AKvDoorActor> It(W); It; ++It)
+	{
+		It->SetOpen(false, true);
+	}
+	for (TActorIterator<AKvFlickerLight> It(W); It; ++It)
+	{
+		It->RestoreBrightness();
+	}
+	for (TActorIterator<AKvCreature> It(W); It; ++It)
+	{
+		It->Vanish();
+	}
+	for (TActorIterator<AKvPeepholeActor> It(W); It; ++It)
+	{
+		It->PullBack();
+	}
+
+	// сюжет заново
+	if (UKvStorySubsystem* Story = W->GetSubsystem<UKvStorySubsystem>())
+	{
+		Story->ResetStory();
+		Story->StartStory();
+	}
+
+	// герой на старт
+	FVector StartLoc(415.f, 1110.f, 95.f);
+	FRotator StartRot(0.f, -90.f, 0.f);
+	for (TActorIterator<APlayerStart> It(W); It; ++It)
+	{
+		StartLoc = It->GetActorLocation();
+		StartRot = It->GetActorRotation();
+		break;
+	}
+	PlacePawnAtStart(StartLoc, StartRot);
+
+	if (AKvCharacter* Chr = GetKvCharacter())
+	{
+		Chr->SetFrozen(false);
+		Chr->GetCamera()->bUsePawnControlRotation = true;
+	}
+	if (AKvHud* H = GetKvHud())
+	{
+		H->ShowChapterCard(FText::FromString(TEXT("До полуночи")), 6.f);
+	}
+}
+
 void AKvPlayerController::TogglePause()
 {
+	// В финале пауза не нужна — там карточка концовки.
+	if (bEndingReached) return;
+
 	const bool bNow = !UGameplayStatics::IsGamePaused(this);
 	UGameplayStatics::SetGamePaused(this, bNow);
 	SetShowMouseCursor(bNow);

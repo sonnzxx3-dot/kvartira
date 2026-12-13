@@ -31,6 +31,11 @@ void AKvPeepholeActor::BeginPlay()
 	}
 }
 
+FVector AKvPeepholeActor::GetInteractLocation_Implementation() const
+{
+	return GetActorLocation() + FVector(0.f, 0.f, 10.f);
+}
+
 FText AKvPeepholeActor::GetPromptText_Implementation() const
 {
 	if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
@@ -102,13 +107,20 @@ void AKvPeepholeActor::Tick(float DeltaSeconds)
 	LookTime += DeltaSeconds;
 	ViewAlpha = FMath::Min(1.f, ViewAlpha + DeltaSeconds * 3.2f);
 
-	// очень медленное «дыхание» камеры у глазка
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
 		if (AKvCharacter* Chr = Cast<AKvCharacter>(PC->GetPawn()); Chr && Chr->GetCamera())
 		{
-			const float Sw = FMath::Sin(LookTime * 0.6f) * SwayAmplitude;
-			Chr->GetCamera()->SetWorldRotation(Chr->GetCamera()->GetComponentRotation() + FRotator(Sw * 0.12f, Sw * 0.05f, 0.f));
+			// Дыхание «оптики» — это FOV, а не поворот. Поворот камеры здесь
+			// категорически нельзя трогать: контроллер перезаписывает его из
+			// control rotation, и картинка дёргается.
+			const float Sw = FMath::Sin(LookTime * 0.55f) * SwayAmplitude;
+			Chr->GetCamera()->FieldOfView = GetPeepholeFov() + Sw * 0.9f;
 		}
 	}
+}
+
+float AKvPeepholeActor::GetPeepholeFov() const
+{
+	return PeepholeFov;
 }

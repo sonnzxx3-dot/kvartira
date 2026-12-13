@@ -7,8 +7,11 @@
 #include "World/KvRoomVolume.h"
 #include "World/KvAtmosphere.h"
 #include "Horror/KvCreature.h"
+#include "World/KvApartmentSettings.h"
 
 #include "Engine/World.h"
+#include "GameFramework/PlayerStart.h"
+#include "GameFramework/Pawn.h"
 #include "TimerManager.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -24,14 +27,33 @@ AKvGameMode::AKvGameMode()
 void AKvGameMode::EnsurePlayableWorld()
 {
 	UWorld* W = GetWorld();
-	if (!W || !bAutoBuildApartment) return;
+	if (!W) return;
+
+	// Настройка из Project Settings имеет приоритет над дефолтом в классе.
+	const UKvApartmentSettings* Settings = GetDefault<UKvApartmentSettings>();
+	const bool bBuild = Settings ? Settings->bAutoBuildApartment : bAutoBuildApartment;
+	if (!bBuild) return;
 
 	// 1) квартира: если на карте нет ни одного билдера — строим
 	bool bHasBuilder = false;
 	for (TActorIterator<AKvApartmentBuilder> It(W); It; ++It) { bHasBuilder = true; break; }
 	if (!bHasBuilder)
 	{
-		W->SpawnActor<AKvApartmentBuilder>(BuilderClass ? BuilderClass : AKvApartmentBuilder::StaticClass(), FTransform::Identity);
+		// SpawnCollisionHandling::AlwaysSpawn — иначе в пустой карте с дефолтным
+		// полом спавн может «не пройти» из-за пересечений.
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		// Класс билдера можно переопределить в Project Settings.
+		UClass* UseClass = BuilderClass ? BuilderClass.Get() : AKvApartmentBuilder::StaticClass();
+		if (Settings && !Settings->BuilderClass.IsNull())
+		{
+			if (UClass* Loaded = Settings->BuilderClass.LoadSynchronous()) UseClass = Loaded;
+		}
+		AKvApartmentBuilder* Builder = W->SpawnActor<AKvApartmentBuilder>(UseClass, FTransform::Identity, Params);
+
+		// Строим немедленно: к моменту ChoosePlayerStart пол и стены должны быть,
+		// иначе герой появляется в пустоте и проваливается вниз.
+		if (Builder) Builder->BuildApartment();
 	}
 
 	// 1.5) атмосфера: туман, лунный свет, пост-процесс
@@ -65,12 +87,18 @@ void AKvGameMode::EnsurePlayableWorld()
 		}
 	}
 
-	// 3) PlayerStart: ставим всегда и в известное место — пешка родится там.
-	//    (В пустой карте без PlayerStart движок не спавнит игрока.)
+	// 3) Стартовая точка. Важно: PlayerStart нужен ДО первого спавна пешки,
+	//    иначе движок родит её в (0,0,0) — в пустоте под полом.
 	StartLocation = FVector(415.f, 1110.f, 95.f);
 	StartRotation = FRotator(0.f, -90.f, 0.f);
 
-	// если PlayerStart уже стоял в карте — уважаем его позицию
+	// Project Settings → Game → «Квартира 67» может переопределить точку старта.
+	if (Settings && !Settings->PlayerStartLocation.IsNearlyZero())
+	{
+		StartLocation = Settings->PlayerStartLocation;
+		StartRotation = Settings->PlayerStartRotation;
+	}
+
 	bool bHasStart = false;
 	for (TActorIterator<APlayerStart> It(W); It; ++It)
 	{
@@ -81,7 +109,25 @@ void AKvGameMode::EnsurePlayableWorld()
 	}
 	if (!bHasStart)
 	{
-		W->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), StartLocation, StartRotation);
+		if (APlayerStart* PS = W->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), StartLocation, StartRotation))
+		{
+#if WITH_EDITOR
+			PS->SetActorLabel(TEXT("KV_PlayerStart"));
+#endif
+			(void)PS;
+		}
+	}
+
+	// Если пешка уже где-то в (0,0,0) — переносим её на старт сразу, не ждём таймер.
+	if (APlayerController* PC = W->GetFirstPlayerController())
+	{
+		if (APawn* P = PC->GetPawn())
+		{
+			if (P->GetActorLocation().IsNearlyZero(1.f))
+			{
+				P->TeleportTo(StartLocation, StartRotation);
+			}
+		}
 	}
 
 	// 4) фигура
@@ -89,32 +135,74 @@ void AKvGameMode::EnsurePlayableWorld()
 	for (TActorIterator<AKvCreature> It(W); It; ++It) { bHasCreature = true; break; }
 	if (!bHasCreature)
 	{
-		W->SpawnActor<AKvCreature>(AKvCreature::StaticClass(), FVector(102.f, 1520.f, 0.f), FRotator(0.f, 180.f, 0.f));
+		W->SpawnActor<AKvCreature>(AKvCreature::StaticClass(), FVector(100.f, 1560.f, 104.f), FRotator(0.f, 180.f, 0.f));
 	}
+}
+
+void AKvGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+
+	// ВАЖНО ПОРЯДОК: к моменту RestartPlayer() мир должен уже существовать,
+	// иначе пешка родится в пустоте, а пол появится под ней через полсекунды.
+	EnsurePlayableWorld();
+}
+
+AActor* AKvGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	if (AActor* Found = Super::ChoosePlayerStart_Implementation(Player))
+	{
+		return Found;
+	}
+
+	// Пустая карта без PlayerStart: создаём точку старта здесь, иначе игрок
+	// останется без пешки и увидит пустоту с надписью «Spectating».
+	UWorld* W = GetWorld();
+	if (!W) return nullptr;
+
+	for (TActorIterator<APlayerStart> It(W); It; ++It)
+	{
+		return *It;
+	}
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	return W->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), StartLocation, StartRotation, Params);
 }
 
 void AKvGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// повторно безопасно: функция идемпотентна
 	EnsurePlayableWorld();
 
-	// сюжет стартует, когда мир уже собрался (карта, свет, HUD)
-	FTimerHandle H;
-	FTimerDelegate StartDelegate = FTimerDelegate::CreateWeakLambda(this, [this]()
+	// Сюжет стартует не по таймеру «на глаз», а когда есть живой игрок:
+	// иначе StartStory() запоминает пустого персонажа и весь срез мёртв.
+	UWorld* W = GetWorld();
+	FTimerDelegate Poll;
+	Poll.BindWeakLambda(this, [this, W]()
 	{
-		if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
+		AKvPlayerController* PC = W ? Cast<AKvPlayerController>(W->GetFirstPlayerController()) : nullptr;
+		AKvCharacter* Chr = PC ? Cast<AKvCharacter>(PC->GetPawn()) : nullptr;
+		if (!Chr) return;   // ждём следующего тика таймера
+
+		PC->PlacePawnAtStart(StartLocation, StartRotation);
+
+		if (UKvStorySubsystem* Story = W->GetSubsystem<UKvStorySubsystem>())
 		{
 			Story->StartStory();
 		}
-		if (AKvPlayerController* PC = Cast<AKvPlayerController>(GetWorld()->GetFirstPlayerController()))
+		if (AKvHud* Hud = PC->GetKvHud())
 		{
-			PC->PlacePawnAtStart(StartLocation, StartRotation);
-			if (AKvHud* Hud = PC->GetKvHud())
-			{
-				Hud->ShowChapterCard(FText::FromString(TEXT("До полуночи")), 7.5f);
-			}
+			Hud->ShowChapterCard(FText::FromString(TEXT("До полуночи")), 7.5f);
 		}
+
+		W->GetTimerManager().ClearTimer(StoryPollHandle);
 	});
-	GetWorldTimerManager().SetTimer(H, StartDelegate, 0.8f, false);
+	if (W)
+	{
+		// 0.2 с — первый шанс, дальше повторяем, пока не появится пешка
+		W->GetTimerManager().SetTimer(StoryPollHandle, Poll, 0.2f, true);
+	}
 }

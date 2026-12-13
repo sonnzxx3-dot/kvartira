@@ -13,6 +13,8 @@ AKvDoorActor::AKvDoorActor()
 
 	Hinge = CreateDefaultSubobject<USceneComponent>(TEXT("Hinge"));
 	Hinge->SetupAttachment(Root);
+	// Петля наверху, как у настоящей двери: 197 см от пола.
+	Hinge->SetRelativeLocation(FVector(0.f, 0.f, 197.f));
 
 	Leaf = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Leaf"));
 	Leaf->SetupAttachment(Hinge);
@@ -32,6 +34,13 @@ void AKvDoorActor::BeginPlay()
 
 	GetWorldTimerManager().SetTimer(TickHandle, this, &AKvDoorActor::TickDoor, 1.f / 60.f, true);
 	PromptText = bOpen ? ClosePrompt : OpenPrompt;
+}
+
+FVector AKvDoorActor::GetInteractLocation_Implementation() const
+{
+	// Середина полотна: так луч из глаз (1.65 м) попадает в дверь, даже если она
+	// стоит вплотную и корень актора утоплен в пол.
+	return Leaf ? Leaf->GetComponentLocation() : GetActorLocation() + FVector(0.f, 0.f, 110.f);
 }
 
 FText AKvDoorActor::GetPromptText_Implementation() const

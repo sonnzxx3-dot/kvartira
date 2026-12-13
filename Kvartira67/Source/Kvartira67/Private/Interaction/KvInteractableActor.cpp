@@ -1,4 +1,4 @@
-#include "Interaction/KvInteractableActor.h"
+﻿#include "Interaction/KvInteractableActor.h"
 #include "Core/KvCharacter.h"
 #include "Subsystems/KvStorySubsystem.h"
 
@@ -25,7 +25,8 @@ FText AKvInteractableActor::GetPromptText_Implementation() const
 
 FVector AKvInteractableActor::GetInteractLocation_Implementation() const
 {
-	return Mesh->Bounds.Origin;
+	// Bounds валидны только после регистрации меша; локация компонента — всегда.
+	return Mesh ? Mesh->GetComponentLocation() : GetActorLocation();
 }
 
 bool AKvInteractableActor::CanInteract_Implementation(AKvCharacter* Who) const

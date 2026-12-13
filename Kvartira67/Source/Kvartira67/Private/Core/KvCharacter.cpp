@@ -19,7 +19,8 @@ AKvCharacter::AKvCharacter()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PrePhysics;
 
-	GetCapsuleComponent()->InitCapsuleSize(0.28f, 1.72f);
+	// UE — сантиметры: радиус 34, полувысота 88 (рост 176). Ошибка здесь = камера в полу.
+	GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
 
 	bUseControllerRotationYaw = true;
 	bUseControllerRotationPitch = false;
@@ -27,9 +28,9 @@ AKvCharacter::AKvCharacter()
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bOrientRotationToMovement = false;
-	Move->MaxWalkSpeed = WalkSpeed;
-	Move->MaxAcceleration = 14.f;
-	Move->BrakingDecelerationWalking = 22.f;
+	Move->MaxWalkSpeed = WalkSpeed;                 // 160 см/с — медленный шаг
+	Move->MaxAcceleration = 900.f;
+	Move->BrakingDecelerationWalking = 1200.f;
 	Move->GroundFriction = 9.f;
 	Move->AirControl = 0.f;
 	Move->JumpZVelocity = 0.f;
@@ -38,8 +39,9 @@ AKvCharacter::AKvCharacter()
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(GetCapsuleComponent());
-	Camera->SetRelativeLocation(FVector(0.f, 0.f, EyeHeight - 1.72f));
-	BaseCameraZ = EyeHeight - 1.72f;
+	// центр капсулы на 88 см от пола, глаза — на 165: смещение 77 см
+	BaseCameraZ = EyeHeight - 88.f;
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
 	Camera->bUsePawnControlRotation = true;
 	Camera->FieldOfView = 88.f;
 	Camera->PostProcessBlendWeight = 1.f;
@@ -52,6 +54,7 @@ void AKvCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	KvController = Cast<AKvPlayerController>(GetController());
+	BaseCameraZ = EyeHeight - 88.f;
 	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
 
 	// мягкий старт: герой «приходит в себя» на кровати
@@ -64,16 +67,38 @@ void AKvCharacter::BeginPlay()
 	});
 	GetWorldTimerManager().SetTimer(H, WakeDelegate, 1.0f, false);
 
-	if (!DefaultMapping || !IA_Move || !IA_Look || !IA_Interact)
+	// Контекст управления нужен до первой привязки, а привязка идёт раньше BeginPlay.
+	// Поэтому грузим здесь и ещё раз — лениво — из SetupPlayerInputComponent.
+	EnsureInputActions();
+	AddMappingContext();
+}
+
+void AKvCharacter::EnsureInputActions()
+{
+	// Идемпотентно: если ассеты уже есть (Blueprint подставил), ничего не трогаем.
+	if (!DefaultMapping) DefaultMapping = UKvInputConfig::LoadDefaultMapping();
+	if (!IA_Move)     IA_Move     = UKvInputConfig::GetAction(UKvInputConfig::MoveActionName);
+	if (!IA_Look)     IA_Look     = UKvInputConfig::GetAction(UKvInputConfig::LookActionName);
+	if (!IA_Interact) IA_Interact = UKvInputConfig::GetAction(UKvInputConfig::InteractActionName);
+	if (!IA_Journal)  IA_Journal  = UKvInputConfig::GetAction(UKvInputConfig::JournalActionName);
+	if (!IA_Mute)     IA_Mute     = UKvInputConfig::GetAction(UKvInputConfig::MuteActionName);
+	if (!IA_Pause)    IA_Pause    = UKvInputConfig::GetAction(UKvInputConfig::PauseActionName);
+	if (!IA_Sprint)   IA_Sprint   = UKvInputConfig::GetAction(UKvInputConfig::SprintActionName);
+}
+
+void AKvCharacter::AddMappingContext()
+{
+	if (!DefaultMapping) return;
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
-		DefaultMapping = UKvInputConfig::LoadDefaultMapping();
-		IA_Move     = IA_Move     ? IA_Move     : UKvInputConfig::GetAction(UKvInputConfig::MoveActionName);
-		IA_Look     = IA_Look     ? IA_Look     : UKvInputConfig::GetAction(UKvInputConfig::LookActionName);
-		IA_Interact = IA_Interact ? IA_Interact : UKvInputConfig::GetAction(UKvInputConfig::InteractActionName);
-		IA_Journal  = IA_Journal  ? IA_Journal  : UKvInputConfig::GetAction(UKvInputConfig::JournalActionName);
-		IA_Mute     = IA_Mute     ? IA_Mute     : UKvInputConfig::GetAction(UKvInputConfig::MuteActionName);
-		IA_Pause    = IA_Pause    ? IA_Pause    : UKvInputConfig::GetAction(UKvInputConfig::PauseActionName);
-		IA_Sprint   = IA_Sprint   ? IA_Sprint   : UKvInputConfig::GetAction(UKvInputConfig::SprintActionName);
+		if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			// уже добавлен? AddMappingContext идемпотентен по (context, priority), но
+			// лишние вызовы копят стек — проверим явно.
+			Sub->RemoveMappingContext(DefaultMapping);
+			Sub->AddMappingContext(DefaultMapping, 0);
+		}
 	}
 }
 
@@ -81,13 +106,10 @@ void AKvCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
-	if (APlayerController* PC = Cast<APlayerController>(GetController()))
-	{
-		if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
-		{
-			if (DefaultMapping) Sub->AddMappingContext(DefaultMapping, 0);
-		}
-	}
+	// ВАЖНО: движок вызывает этот метод РАНЬШЕ BeginPlay. Если действия ещё не
+	// загружены, все BindAction молча пропускаются и герой не двигается вообще.
+	EnsureInputActions();
+	AddMappingContext();
 
 	UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent);
 	if (!EIC) return;
@@ -124,14 +146,23 @@ void AKvCharacter::Look(const FInputActionValue& Value)
 {
 	if (bFrozen) return;
 	const FVector2D V = Value.Get<FVector2D>();
-	AddControllerYawInput(V.X * LookSensitivity);
+
+	// Mouse2D отдаёт дельту в ПИКСЕЛЯХ за кадр (10..60). AddControllerYawInput ждёт
+	// доли градуса, поэтому пиксели умножаем на малый коэффициент. Без этого камера
+	// делает оборот на 180° за один взмах.
+	const float Scale = LookSensitivity * 0.10f;
+	AddControllerYawInput(V.X * Scale);
 	// AddControllerPitchInput(+) смотрит вниз, а мышь вверх должна поднимать взгляд
-	AddControllerPitchInput(-V.Y * LookSensitivity);
+	AddControllerPitchInput(-V.Y * Scale);
 }
 
 void AKvCharacter::InteractPressed()
 {
-	if (bFrozen) return;
+	// У глазка персонаж «заморожен», но E обязана отводить камеру — иначе тупик.
+	if (bFrozen && !bInPeepholeView) return;
+
+	// Страховка: пешка могла быть заспавнена до Possess, тогда BeginPlay не увидел контроллер.
+	if (!KvController) KvController = Cast<AKvPlayerController>(GetController());
 	if (KvController) KvController->TryInteract();
 }
 
@@ -153,6 +184,7 @@ void AKvCharacter::MutePressed()
 
 void AKvCharacter::PausePressed()
 {
+	if (!KvController) KvController = Cast<AKvPlayerController>(GetController());
 	if (KvController) KvController->TogglePause();
 }
 
@@ -183,6 +215,11 @@ void AKvCharacter::EnterPeepholeView(const FVector& EyeLocation, const FRotator&
 	PrePeepholeTransform = GetActorTransform();
 	PrePeepholeFov = Camera->FieldOfView;
 	SetFrozen(true);
+
+	// Камера привязана к управлению (bUsePawnControlRotation) — пока не отключить,
+	// любой SetWorldLocation будет перетёрт контроллером в тот же кадр.
+	Camera->bUsePawnControlRotation = false;
+	bInPeepholeView = true;
 	Camera->FieldOfView = FovOverride;
 	Camera->SetWorldLocationAndRotation(EyeLocation, EyeRotation);
 }
@@ -190,6 +227,8 @@ void AKvCharacter::EnterPeepholeView(const FVector& EyeLocation, const FRotator&
 void AKvCharacter::ExitPeepholeView()
 {
 	Camera->FieldOfView = PrePeepholeFov;
+	Camera->bUsePawnControlRotation = true;
+	bInPeepholeView = false;
 	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
 	SetFrozen(false);
 }
@@ -197,7 +236,10 @@ void AKvCharacter::ExitPeepholeView()
 void AKvCharacter::StartFinalFall()
 {
 	bFinalFall = true;
+	FinalFallStart = GetWorld()->GetTimeSeconds();
 	SetFrozen(true);
+	// камера должна «осесть» — управление взглядом здесь уже не нужно
+	Camera->bUsePawnControlRotation = false;
 }
 
 void AKvCharacter::Tick(float DeltaSeconds)
@@ -211,11 +253,16 @@ void AKvCharacter::Tick(float DeltaSeconds)
 
 	if (bFinalFall)
 	{
-		const FVector Loc = Camera->GetRelativeLocation();
-		Camera->SetRelativeLocation(FVector(Loc.X, Loc.Y, Loc.Z - DeltaSeconds * 0.35f));
-		Camera->SetRelativeRotation(FRotator(Camera->GetRelativeRotation().Pitch - DeltaSeconds * 9.f, 0.f, 0.f));
+		// «Съезжающая» камера: приседаем и заваливаемся набок. Камеру двигаем
+		// относительно капсулы — так она не отрывается от тела.
+		const float T = FMath::Clamp(GetWorld()->GetTimeSeconds() - FinalFallStart, 0.f, 4.f);
+		Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ - T * 22.f));
+		Camera->SetRelativeRotation(FRotator(-T * 6.f, 0.f, T * 7.f));
 		return;
 	}
+
+	// У глазка камера стоит жёстко: ни дыхания, ни шага.
+	if (bInPeepholeView) return;
 
 	UpdateBreathing(DeltaSeconds);
 	if (!bFrozen) UpdateHeadBob(DeltaSeconds);
@@ -229,8 +276,14 @@ void AKvCharacter::UpdateBreathing(float DeltaSeconds)
 	const float Fear = HS ? HS->GetFear() : 0.f;
 	const float Rate = FMath::Lerp(0.22f, 1.1f, Fear);
 	BreathPhase += DeltaSeconds * Rate * 2.f * PI;
-	const float Ampl = FMath::Lerp(0.004f, 0.016f, Fear);
-	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ + FMath::Sin(BreathPhase) * Ampl));
+	const float Ampl = FMath::Lerp(0.35f, 1.5f, Fear);   // см
+	BreathOffsetZ = FMath::Sin(BreathPhase) * Ampl;
+
+	// В покое камера дышит; при ходьбе к дыханию добавляется шаг (см. UpdateHeadBob).
+	if (GetVelocity().Size2D() < 1.f)
+	{
+		Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ + BreathOffsetZ));
+	}
 }
 
 void AKvCharacter::UpdateHeadBob(float DeltaSeconds)
@@ -239,6 +292,11 @@ void AKvCharacter::UpdateHeadBob(float DeltaSeconds)
 	const float Norm = FMath::Clamp(Speed / FMath::Max(WalkSpeed, 0.01f), 0.f, 1.6f);
 	BobPhase += DeltaSeconds * BobFrequency * Norm;
 
-	const float Lateral = FMath::Sin(BobPhase) * BobAmplitude * Norm;
-	Camera->SetRelativeLocation(Camera->GetRelativeLocation() + FVector(0.f, Lateral * 0.6f, 0.f));
+	// Смещение считается ОТ базовой высоты каждый кадр: если прибавлять к текущему,
+	// камера уползает вверх/вбок за несколько секунд ходьбы.
+	const float Z = FMath::Sin(BobPhase * 2.f) * BobAmplitude * 1.0f * Norm;
+	const float Y = FMath::Sin(BobPhase) * BobAmplitude * 0.6f * Norm;
+	// Камера смотрит по контроллеру (bUsePawnControlRotation), поэтому крена здесь нет —
+	// только смещение: вверх-вниз и чуть вбок.
+	Camera->SetRelativeLocation(FVector(0.f, Y, BaseCameraZ + BreathOffsetZ + Z));
 }
