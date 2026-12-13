@@ -317,9 +317,42 @@ void AKvCharacter::UpdateCameraMotion(float DeltaSeconds)
 		BobY = FMath::Sin(BobPhase) * BobAmplitude * 0.6f * Norm;
 	}
 
+	// --- тряска: затухающая, с разными фазами по осям
+	float ShakeX = 0.f;
+	float ShakeY = 0.f;
+	float ShakeZ = 0.f;
+	if (ShakeTimeLeft > 0.f)
+	{
+		ShakeTimeLeft = FMath::Max(0.f, ShakeTimeLeft - DeltaSeconds);
+		ShakePhase += DeltaSeconds * 42.f;      // ~6.7 Гц — тяжёлая дрожь
+
+		// Огибающая: резкий вход, плавный выход. Квадрат даёт «удар».
+		const float T = ShakeDuration > 0.f ? ShakeTimeLeft / ShakeDuration : 0.f;
+		const float Env = T * T * ShakeAmplitude;
+
+		ShakeX = FMath::Sin(ShakePhase) * Env;
+		ShakeY = FMath::Sin(ShakePhase * 0.83f + 1.7f) * Env * 0.6f;
+		ShakeZ = FMath::Sin(ShakePhase * 1.21f + 0.4f) * Env * 0.8f;
+	}
+
 	// ВАЖНО: одна запись за кадр, из суммы. Раньше UpdateBreathing и
 	// UpdateHeadBob вызывались подряд и оба делали SetRelativeLocation —
 	// второй затирал первый. Из-за этого дыхание пропадало на ходу,
 	// а стоящий герой «не дышал» после первой же остановки.
-	Camera->SetRelativeLocation(FVector(0.f, BobY, BaseCameraZ + BreathOffsetZ + BobZ));
+	Camera->SetRelativeLocation(FVector(
+		ShakeX,
+		BobY + ShakeY,
+		BaseCameraZ + BreathOffsetZ + BobZ + ShakeZ));
+}
+
+void AKvCharacter::AddCameraShake(float Amplitude, float Duration)
+{
+	if (Amplitude <= 0.f || Duration <= 0.f) return;
+
+	// Новый испуг не отменяет старый, а складывается: если фигура шагнула
+	// сразу после хлопка двери, тряска должна быть сильнее, а не начинаться
+	// заново с той же амплитудой.
+	ShakeAmplitude = FMath::Max(ShakeAmplitude, Amplitude);
+	ShakeTimeLeft = FMath::Max(ShakeTimeLeft, Duration);
+	ShakeDuration = FMath::Max(ShakeDuration, Duration);
 }

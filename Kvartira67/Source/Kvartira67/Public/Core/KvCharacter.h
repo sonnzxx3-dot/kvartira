@@ -30,6 +30,18 @@ public:
 	void ExitPeepholeView();
 
 	/** Кинематографичная «съезжающая» камера для финала. */
+	/**
+	 * Тряска камеры. Вызывается из испугов (стингер, шаг фигуры, хлопок
+	 * двери). Живёт здесь, а не через UCameraShakeBase: тот требует
+	 * отдельного ассета-класса, которого в проекте нет, поэтому
+	 * ClientStartCameraShake не вызывался ни разу и тряски в игре
+	 * не было вовсе, хотя поле FearShake в подсистеме есть.
+	 *
+	 * Amplitude — сантиметры, Duration — секунды.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Kvartira|Camera")
+	void AddCameraShake(float Amplitude, float Duration);
+
 	void StartFinalFall();
 
 	/**
@@ -95,6 +107,12 @@ private:
 	float BreathOffsetZ = 0.f;
 	float BaseCameraZ = 77.f;
 	float FinalFallStart = 0.f;
+
+	// Тряска: амплитуда, сколько ещё длиться, сколько всего было задано.
+	float ShakeAmplitude = 0.f;
+	float ShakeTimeLeft = 0.f;
+	float ShakeDuration = 0.f;
+	float ShakePhase = 0.f;
 	bool bSprinting = false;
 	bool bFrozen = false;
 	bool bFinalFall = false;
