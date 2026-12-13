@@ -93,6 +93,39 @@ void AKvHud::RestartStartFade()
 	bStartFadeActive = true;
 }
 
+void AKvHud::UpdateStartFade(float DeltaSeconds)
+{
+	if (!bStartFadeActive) return;
+
+	StartFadeClock += DeltaSeconds;
+	const float FadeTime = 2.2f;                       // длительность проявления
+	const float Elapsed = StartFadeClock - StartFadeHold;
+
+	if (Elapsed >= FadeTime)
+	{
+		StartFade = 0.f;
+		bStartFadeActive = false;
+	}
+	else if (Elapsed > 0.f)
+	{
+		// SmoothStep, а не линейно: линейное затухание глаз читает как
+		// «щёлкнул выключатель», кривую — как «привык к темноте».
+		StartFade = 1.f - FMath::SmoothStep(0.f, 1.f, Elapsed / FadeTime);
+	}
+	else
+	{
+		StartFade = 1.f;
+	}
+}
+
+void AKvHud::DrawStartFade()
+{
+	if (StartFade > 0.001f && Canvas)
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, StartFade), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	}
+}
+
 void AKvHud::DrawHUD()
 {
 	Super::DrawHUD();
@@ -134,6 +167,11 @@ void AKvHud::DrawHUD()
 	}
 
 	const float DT = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
+
+	// Проявление считаем ДО всех ранних return. Иначе Esc в первые
+	// секунды давал меню паузы на непроглядной черноте: DrawPause
+	// рисовался, а затемнение — нет.
+	UpdateStartFade(DT);
 	if (SubtitleTime > 0.f) { SubtitleTime -= DT; if (SubtitleTime <= 0.f) SubtitleText = FText::GetEmpty(); }
 	if (ToastTime > 0.f) { ToastTime -= DT; if (ToastTime <= 0.f) ToastText = FText::GetEmpty(); }
 	if (TaskDoneTime > 0.f) { TaskDoneTime -= DT; if (TaskDoneTime <= 0.f) TaskDoneText.Reset(); }
@@ -158,43 +196,25 @@ void AKvHud::DrawHUD()
 	if (bEndingShown)
 	{
 		DrawEnding();
+		DrawStartFade();
 		return;
 	}
+
+	// Пауза и концовка выходят из DrawHUD раньше, чем там рисуется
+	// начальное затемнение. Нажатие Esc в первые секунды дало бы
+	// меню паузы на чёрном фоне без единой подсказки, что происходит.
+	// Поэтому проявление считается здесь же, до всех return.
 
 	// Пауза: игра заморожена, и без надписи это выглядит как зависание.
 	// Раньше Esc ставил SetGamePaused(true) и НИЧЕГО не рисовал.
 	if (PlayerOwner && UGameplayStatics::IsGamePaused(this))
 	{
 		DrawPause();
+		DrawStartFade();
 		return;
 	}
 
 	DrawPeepholeMask();
-
-	// Начальное затемнение считаем ДО всего остального, но рисуем в самом
-	// конце, поверх интерфейса: иначе прицел и часы проступают сквозь
-	// черноту раньше самой комнаты.
-	if (bStartFadeActive)
-	{
-		StartFadeClock += DT;
-		const float FadeTime = 2.2f;                       // длительность проявления
-		const float Elapsed = StartFadeClock - StartFadeHold;
-		if (Elapsed >= FadeTime)
-		{
-			StartFade = 0.f;
-			bStartFadeActive = false;
-		}
-		else if (Elapsed > 0.f)
-		{
-			// SmoothStep, а не линейно: глаз читает линейное затухание
-			// как «щелчок лампы», а кривую — как «глаза привыкли».
-			StartFade = 1.f - FMath::SmoothStep(0.f, 1.f, Elapsed / FadeTime);
-		}
-		else
-		{
-			StartFade = 1.f;
-		}
-	}
 
 	if (PeepholeAmount < 0.9f)
 	{
@@ -208,10 +228,7 @@ void AKvHud::DrawHUD()
 		if (bJournalVisible) DrawJournal();
 	}
 
-	if (StartFade > 0.001f)
-	{
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, StartFade), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
-	}
+	DrawStartFade();
 }
 
 void AKvHud::DrawPause()

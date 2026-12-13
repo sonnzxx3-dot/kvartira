@@ -66,6 +66,10 @@ protected:
 	void DrawPromptBlock();
 	void DrawJournal();
 	void DrawPeepholeMask();
+	/** Расчёт начального затемнения. Зовётся ДО всех ранних return в DrawHUD. */
+	void UpdateStartFade(float DeltaSeconds);
+	/** Полноэкранная чернота поверх всего: рисуется в каждой точке выхода DrawHUD. */
+	void DrawStartFade();
 	void DrawEnding();
 	/** Экран паузы: без него Esc просто замораживал картинку без единой надписи. */
 	void DrawPause();
