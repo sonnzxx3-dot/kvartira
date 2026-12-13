@@ -92,6 +92,48 @@ void AKvAtmosphere::BeginPlay()
 	S.bOverride_ColorGain = true;
 	S.ColorGain = FVector4(1.05f, 1.0f, 0.93f, 1.f);
 
+	// --- ЗАТЕНЕНИЕ ВБЛИЗИ ---
+	// Без AO стена и примыкающая к ней тумбочка выглядят как одна плоскость:
+	// в тёмной комнате нет ни одного тёмного стыка, и глаз читает сцену
+	// плоской. Это главная причина ощущения «топорно», и она не в текстурах,
+	// а в отсутствии контактных теней.
+	// Метод SSAO, а не лучевой: лучевой требует Lumen и заметно дороже,
+	// а квартира — маленькое замкнутое пространство, где SSAO хватает.
+	S.bOverride_AmbientOcclusionIntensity = true;
+	S.AmbientOcclusionIntensity = 0.85f;
+	S.bOverride_AmbientOcclusionRadius = true;
+	S.AmbientOcclusionRadius = 42.f;
+	S.bOverride_AmbientOcclusionPower = true;
+	S.AmbientOcclusionPower = 2.1f;
+	S.bOverride_AmbientOcclusionBias = true;
+	S.AmbientOcclusionBias = 6.f;
+
+	// --- КОНТРАСТ И ГЛУБИНА ---
+	// Лёгкий подъём контраста в тенях: без него тёмные углы сливаются
+	// в одно серое пятно, и там нечего рассматривать.
+	S.bOverride_ColorContrast = true;
+	S.ColorContrast = FVector4(1.06f, 1.06f, 1.05f, 1.f);
+
+	// Тёмные тона чуть синее, светлые — теплее: комнатный свет накаливания
+	// против синевы за окном. Разделение по яркости даёт «киношную» картинку
+	// без цветокоррекции ассетом.
+	S.bOverride_ColorGamma = true;
+	S.ColorGamma = FVector4(0.98f, 0.99f, 1.03f, 1.f);
+
+	// Блики гасим: голый DefaultMaterial блестит как пластик, а обои и
+	// дерево не должны. Это заметно на лампах и на зеркале.
+	S.bOverride_SpecularScale = true;
+	S.SpecularScale = 0.55f;
+
+	// Глубина резкости. Совсем мягкая, но она отделяет ближний план от
+	// дальнего, и коридор перестаёт быть плоской картинкой.
+	S.bOverride_DepthOfFieldFocalDistance = true;
+	S.DepthOfFieldFocalDistance = 260.f;
+	S.bOverride_DepthOfFieldFstop = true;
+	S.DepthOfFieldFstop = 2.8f;
+	S.bOverride_DepthOfFieldSensorWidth = true;
+	S.DepthOfFieldSensorWidth = 36.f;
+
 	// туман подтягиваем к стартовым значениям (конструктор мог выполниться до
 	// применения UPROPERTY из Blueprint-наследника)
 	Fog->SetFogDensity(BaseFogDensity);
