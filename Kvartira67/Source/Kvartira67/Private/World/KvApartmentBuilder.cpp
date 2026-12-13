@@ -339,7 +339,7 @@ void AKvApartmentBuilder::BuildApartment()
 		};
 		for (const FLampHead& H : Heads)
 		{
-			Box(FString::Printf(TEXT("%s"), H.Name), FVector(H.X, H.Y, H.Z), FVector(0.28f, 0.28f, 0.10f),
+			Box(FString(H.Name), FVector(H.X, H.Y, H.Z), FVector(0.28f, 0.28f, 0.10f),
 				UKvProcMaterials::Get(EKvPalette::Ceiling));
 		}
 	}
@@ -349,7 +349,7 @@ void AKvApartmentBuilder::BuildApartment()
 	// предмета на 8+3 = 11 см внутрь от осевой линии стены.
 	Prop(TEXT("KV_Clock"),  FVector(5.89f, 7.90f, 1.80f), TEXT("clock_kitchen"), TEXT("Посмотреть на часы"));
 	Prop(TEXT("KV_Mirror"), FVector(6.09f, 11.90f, 1.55f), TEXT("mirror_bed"),   TEXT("Посмотреть в зеркало"));
-	Prop(TEXT("KV_Switch"), FVector(2.11f, 12.30f, 1.30f), TEXT("switch"),        TEXT("Выключатель"));
+	Prop(TEXT("KV_Switch"), FVector(1.89f, 12.30f, 1.30f), TEXT("switch"),        TEXT("Выключатель"));
 
 	// Проёмы: зал 0.55..1.45 по X (стена вдоль X) → створка идёт по +X, yaw 90.
 	// Спальня 10.6..11.4 по Y (стена вдоль Y) → створка по +Y, yaw 0.

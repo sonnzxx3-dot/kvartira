@@ -215,7 +215,8 @@ void AKvHud::DrawJournal()
 	{
 		if (T.bHidden) continue;
 		const FLinearColor C = T.bDone ? Dim : Ink;
-		const FString Line = FString::Printf(TEXT("%s %s"), T.bDone ? TEXT("×") : TEXT("◦"), *T.Text.ToString());
+		const TCHAR* Bullet = T.bDone ? TEXT("×") : TEXT("◦");
+		const FString Line = FString::Printf(TEXT("%s %s"), Bullet, *T.Text.ToString());
 		DrawText(Line, C, X + 20.f, LY, FontSmall, 0.95f);
 		LY += 26.f;
 	}

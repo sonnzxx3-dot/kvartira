@@ -1,4 +1,4 @@
-using UnrealBuildTool;
+﻿using UnrealBuildTool;
 using System.Collections.Generic;
 
 public class Kvartira67Target : TargetRules
@@ -6,7 +6,9 @@ public class Kvartira67Target : TargetRules
 	public Kvartira67Target(TargetInfo Target) : base(Target)
 	{
 		Type = TargetType.Game;
-		DefaultBuildSettings = BuildSettingsVersion.V6;
+		// UE 5.8 требует минимум V7: при V6 редактор выдаёт «Target Upgrade Required»
+		// и модуль не собирается. V7 включает актуальные дефолты сборки (C++20 и др.).
+		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
 		ExtraModuleNames.Add("Kvartira67");
 	}
