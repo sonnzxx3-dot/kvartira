@@ -1,0 +1,271 @@
+#include "World/KvProcMaterials.h"
+#include "Kvartira67.h"
+
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/UObjectGlobals.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+
+namespace
+{
+	TMap<uint8, UMaterialInterface*> GCache;
+
+	// Процедурные текстуры: детерминированный шум без RNG — чтобы картинка не «кипела» между запусками.
+	float Hash(int32 X, int32 Y, int32 Seed)
+	{
+		uint32 H = static_cast<uint32>(X * 374761393 + Y * 668265263 + Seed * 1442695040888963407ull);
+		H = (H ^ (H >> 13)) * 1274126177u;
+		return (H ^ (H >> 16)) / 4294967295.f;
+	}
+
+	float Noise2D(float X, float Y, int32 Seed)
+	{
+		const int32 IX = FMath::FloorToInt(X), IY = FMath::FloorToInt(Y);
+		const float FX = X - IX, FY = Y - IY;
+		const float A = Hash(IX, IY, Seed), B = Hash(IX + 1, IY, Seed);
+		const float C = Hash(IX, IY + 1, Seed), D = Hash(IX + 1, IY + 1, Seed);
+		const float U = FX * FX * (3.f - 2.f * FX), V = FY * FY * (3.f - 2.f * FY);
+		return FMath::Lerp(FMath::Lerp(A, B, U), FMath::Lerp(C, D, U), V);
+	}
+
+	FColor Blend(const FColor& A, const FColor& B, float T)
+	{
+		T = FMath::Clamp(T, 0.f, 1.f);
+		return FColor(
+			static_cast<uint8>(FMath::Lerp(A.R, B.R, T)),
+			static_cast<uint8>(FMath::Lerp(A.G, B.G, T)),
+			static_cast<uint8>(FMath::Lerp(A.B, B.B, T)),
+			255);
+	}
+}
+
+UTexture2D* UKvProcMaterials::MakeSolid(const FColor& C)
+{
+	const int32 S = 8;
+	TArray<FColor> Data;
+	Data.Init(C, S * S);
+
+	UTexture2D* Tex = UTexture2D::CreateTransient(S, S, PF_B8G8R8A8);
+	if (!Tex) return nullptr;
+	Tex->SRGB = true;
+	Tex->Filter = TF_Bilinear;
+	FTexture2DMipMap& Mip = Tex->GetPlatformData()->Mips[0];
+	void* Dest = Mip.BulkData.Lock(LOCK_READ_WRITE);
+	FMemory::Memcpy(Dest, Data.GetData(), S * S * sizeof(FColor));
+	Mip.BulkData.Unlock();
+	Tex->UpdateResource();
+	return Tex;
+}
+
+UTexture2D* UKvProcMaterials::MakeTexture(int32 Size, const FColor& Base, const FColor& Dark, const FColor& Light, int32 Kind, int32 Seed)
+{
+	TArray<FColor> Data;
+	Data.SetNumUninitialized(Size * Size);
+
+	for (int32 Y = 0; Y < Size; ++Y)
+	{
+		for (int32 X = 0; X < Size; ++X)
+		{
+			const float U = static_cast<float>(X) / Size;
+			const float V = static_cast<float>(Y) / Size;
+			FColor C = Base;
+
+			// крупный «замыл» и мелкая крупа — общая основа для всех поверхностей
+			const float Big = Noise2D(U * 5.f, V * 5.f, Seed);
+			const float Fine = Noise2D(U * 90.f, V * 90.f, Seed + 7);
+			C = Blend(C, Dark, (Big - 0.5f) * 0.35f + 0.08f);
+			C = Blend(C, Light, FMath::Max(0.f, Fine - 0.62f) * 0.5f);
+
+			switch (Kind)
+			{
+			case 0: // обои: вертикальные полосы + ромбовидный тиснёный мотив
+			{
+				const float Stripe = 0.5f + 0.5f * FMath::Sin(U * PI * 2.f * 7.f);
+				C = Blend(C, Dark, Stripe * 0.10f);
+
+				const float MX = FMath::Abs(FMath::Frac(U * 7.f) - 0.5f) * 2.f;
+				const float MY = FMath::Abs(FMath::Frac(V * 11.f) - 0.5f) * 2.f;
+				const float Diamond = 1.f - FMath::Clamp((MX + MY) * 1.6f, 0.f, 1.f);
+				C = Blend(C, Light, Diamond * 0.22f);
+				break;
+			}
+			case 1: // паркет: длинные планки со сдвигом
+			{
+				const int32 PlankH = Size / 10;
+				const int32 PlankW = Size / 2;
+				const int32 Row = Y / PlankH;
+				const int32 Shift = (Row % 2) * (PlankW / 2);
+				const int32 PX = (X + Shift) % Size;
+				const int32 Plank = (Row * 7 + PX / PlankW) % 3;
+				const float Grain = Noise2D(U * 60.f, V * 8.f + Row, Seed + Plank);
+				C = Blend(C, Plank == 0 ? Dark : (Plank == 1 ? Base : Light), 0.30f + Grain * 0.25f);
+				const bool bSeam = (Y % PlankH) < 2 || (PX % PlankW) < 2;
+				if (bSeam) C = Blend(Dark, FColor(12, 10, 8), 0.75f);
+				break;
+			}
+			case 2: // линолеум: мраморные прожилки
+			{
+				const float Warp = Noise2D(U * 3.f, V * 3.f, Seed + 3);
+				const float Vein = FMath::Abs(FMath::Sin((U * 4.f + V * 2.f + Warp * 2.5f) * PI * 2.f));
+				C = Blend(C, Light, FMath::Pow(1.f - Vein, 6.f) * 0.45f);
+				C = Blend(C, Dark, FMath::Pow(Vein, 8.f) * 0.25f);
+				break;
+			}
+			case 3: // плитка: швы и лёгкий глянец
+			{
+				const float TU = FMath::Frac(U * 6.f), TV = FMath::Frac(V * 6.f);
+				const bool bGrout = TU < 0.045f || TV < 0.045f;
+				C = bGrout ? FColor(150, 146, 136) : Blend(C, Light, 0.10f + Fine * 0.12f);
+				break;
+			}
+			default: // бетон / стены подвала
+			{
+				const float Blotch = Noise2D(U * 12.f, V * 12.f, Seed + 11);
+				C = Blend(C, Dark, FMath::Max(0.f, Blotch - 0.55f) * 0.7f);
+				break;
+			}
+			}
+
+			C.A = 255;
+			Data[Y * Size + X] = C;
+		}
+	}
+
+	UTexture2D* Tex = UTexture2D::CreateTransient(Size, Size, PF_B8G8R8A8);
+	if (!Tex) return nullptr;
+
+	Tex->SRGB = true;
+	Tex->Filter = TF_Bilinear;
+	Tex->AddressX = TA_Wrap;
+	Tex->AddressY = TA_Wrap;
+
+	FTexture2DMipMap& Mip = Tex->GetPlatformData()->Mips[0];
+	void* Dest = Mip.BulkData.Lock(LOCK_READ_WRITE);
+	FMemory::Memcpy(Dest, Data.GetData(), Size * Size * sizeof(FColor));
+	Mip.BulkData.Unlock();
+	Tex->UpdateResource();
+
+	return Tex;
+}
+
+UMaterialInterface* UKvProcMaterials::TryLoadContentMaterial(EPalette Palette)
+{
+	const TCHAR* Name = nullptr;
+	switch (Palette)
+	{
+	case EPalette::WallHall:     Name = TEXT("M_WallHall"); break;
+	case EPalette::WallBedroom:  Name = TEXT("M_WallBedroom"); break;
+	case EPalette::WallKitchen:  Name = TEXT("M_WallKitchen"); break;
+	case EPalette::Parlor:       Name = TEXT("M_Parquet"); break;
+	case EPalette::Linoleum:     Name = TEXT("M_Linoleum"); break;
+	case EPalette::Tile:         Name = TEXT("M_Tile"); break;
+	case EPalette::Concrete:     Name = TEXT("M_Concrete"); break;
+	case EPalette::Door:         Name = TEXT("M_Door"); break;
+	case EPalette::DoorEntrance: Name = TEXT("M_DoorEntrance"); break;
+	case EPalette::Ceiling:      Name = TEXT("M_Ceiling"); break;
+	}
+	if (!Name) return nullptr;
+
+	const FString Path = FString::Printf(TEXT("/Game/Materials/%s.%s"), Name, Name);
+	return LoadObject<UMaterialInterface>(nullptr, *Path);
+}
+
+UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EPalette Palette)
+{
+	// базовый материал движка с параметром цвета: /Engine/BasicShapes/BasicShapeMaterial
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (!Base) Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/DefaultMaterial.DefaultMaterial"));
+	if (!Base) return nullptr;
+
+	// Владелец — GameInstance: материалы переживают смену уровня в рамках сессии.
+	UObject* Outer = GetTransientPackage();
+	if (GEngine)
+	{
+		const TArray<FWorldContext>& Contexts = GEngine->GetWorldContexts();
+		for (const FWorldContext& Ctx : Contexts)
+		{
+			if (UWorld* W = Ctx.World())
+			{
+				if (UGameInstance* GI = W->GetGameInstance()) { Outer = GI; break; }
+			}
+		}
+	}
+	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, Outer);
+	if (!MID) return nullptr;
+
+	FLinearColor Tint(1.f, 1.f, 1.f, 1.f);
+	switch (Palette)
+	{
+	case EPalette::WallHall:     Tint = FLinearColor(0.52f, 0.44f, 0.33f); break;
+	case EPalette::WallBedroom:  Tint = FLinearColor(0.49f, 0.42f, 0.36f); break;
+	case EPalette::WallKitchen:  Tint = FLinearColor(0.46f, 0.48f, 0.39f); break;
+	case EPalette::Parlor:       Tint = FLinearColor(0.26f, 0.17f, 0.10f); break;
+	case EPalette::Linoleum:     Tint = FLinearColor(0.42f, 0.38f, 0.25f); break;
+	case EPalette::Tile:         Tint = FLinearColor(0.55f, 0.55f, 0.52f); break;
+	case EPalette::Concrete:     Tint = FLinearColor(0.30f, 0.30f, 0.28f); break;
+	case EPalette::Door:         Tint = FLinearColor(0.28f, 0.20f, 0.13f); break;
+	case EPalette::DoorEntrance: Tint = FLinearColor(0.20f, 0.14f, 0.10f); break;
+	case EPalette::Ceiling:      Tint = FLinearColor(0.72f, 0.70f, 0.64f); break;
+	}
+
+	MID->SetVectorParameterValue(FName("Color"), Tint);
+	MID->SetVectorParameterValue(FName("BaseColor"), Tint);
+
+	// Процедурная текстура: обои, паркет, линолеум, плитка, бетон.
+	FColor Base(255, 255, 255), Dark(200, 200, 200), Light(255, 255, 255);
+	int32 Kind = 4; // бетон по умолчанию
+	switch (Palette)
+	{
+	case EPalette::WallHall:     Base = FColor(150, 130, 100); Dark = FColor(120, 102, 76);  Light = FColor(190, 172, 140); Kind = 0; break;
+	case EPalette::WallBedroom:  Base = FColor(145, 128, 112); Dark = FColor(112, 98, 88);   Light = FColor(180, 164, 148); Kind = 0; break;
+	case EPalette::WallKitchen:  Base = FColor(140, 145, 122); Dark = FColor(110, 115, 96);  Light = FColor(170, 175, 154); Kind = 0; break;
+	case EPalette::Parlor:       Base = FColor(92, 64, 42);    Dark = FColor(60, 40, 26);     Light = FColor(130, 96, 66);   Kind = 1; break;
+	case EPalette::Linoleum:     Base = FColor(118, 110, 82);  Dark = FColor(92, 86, 62);     Light = FColor(150, 142, 112); Kind = 2; break;
+	case EPalette::Tile:         Base = FColor(168, 166, 158); Dark = FColor(140, 138, 130);  Light = FColor(196, 194, 186); Kind = 3; break;
+	case EPalette::Concrete:     Base = FColor(104, 102, 96);  Dark = FColor(78, 76, 72);     Light = FColor(136, 134, 128); Kind = 4; break;
+	case EPalette::Door:         Base = FColor(96, 70, 46);    Dark = FColor(70, 50, 32);     Light = FColor(124, 96, 66);   Kind = 1; break;
+	case EPalette::DoorEntrance: Base = FColor(72, 50, 36);    Dark = FColor(52, 36, 26);     Light = FColor(96, 70, 50);    Kind = 4; break;
+	case EPalette::Ceiling:      Base = FColor(200, 196, 186); Dark = FColor(176, 172, 162);  Light = FColor(220, 216, 208); Kind = 4; break;
+	}
+
+	if (UTexture2D* Tex = MakeTexture(256, Base, Dark, Light, Kind, static_cast<int32>(Palette) + 17))
+	{
+		MID->SetTextureParameterValue(FName("BaseColorTexture"), Tex);
+		MID->SetTextureParameterValue(FName("Texture"), Tex);
+		MID->SetTextureParameterValue(FName("Diffuse"), Tex);
+	}
+	return MID;
+}
+
+UMaterialInterface* UKvProcMaterials::Get(EPalette Palette)
+{
+	const uint8 Key = static_cast<uint8>(Palette);
+	if (UMaterialInterface** Found = GCache.Find(Key))
+	{
+		return *Found;
+	}
+
+	UMaterialInterface* Result = TryLoadContentMaterial(Palette);
+	if (!Result)
+	{
+		Result = MakeDynamic(Palette);
+	}
+
+	if (Result)
+	{
+		GCache.Add(Key, Result);
+		if (Palette == EPalette::WallHall)
+		{
+			UE_LOG(LogKvartira, Log, TEXT("материалы: Content/Materials пуст — работаю на процедурных"));
+		}
+	}
+	return Result;
+}
+
+void UKvProcMaterials::ResetCache()
+{
+	GCache.Empty();
+}

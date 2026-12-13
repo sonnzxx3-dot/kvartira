@@ -1,0 +1,37 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "KvFlickerLight.generated.h"
+
+class UPointLightComponent;
+
+/**
+ * Мигающая лампа: площадка, ночник, кухня.
+ * Днём мирный тёплый свет, ближе к полуночи — с провалами.
+ */
+UCLASS()
+class KVARTIRA67_API AKvFlickerLight : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AKvFlickerLight();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	UFUNCTION(BlueprintCallable) void SetFlickerAmount(float Amount) { FlickerAmount = FMath::Clamp(Amount, 0.f, 1.f); }
+
+	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Light") UPointLightComponent* Light = nullptr;
+
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Light") float BaseIntensity = 120.f;
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Light") float FlickerSpeed = 7.3f;
+	/** Насколько глубоко свет проваливается: 0 — ровно, 1 — почти гаснет. */
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Light") float FlickerAmount = 0.25f;
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Light") bool bHasDropouts = false;
+
+protected:
+	float Phase = 0.f;
+	float DropoutTimer = 0.f;
+	float DropoutLeft = 0.f;
+};

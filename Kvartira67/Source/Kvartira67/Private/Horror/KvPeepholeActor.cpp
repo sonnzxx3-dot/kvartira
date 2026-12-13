@@ -1,0 +1,114 @@
+﻿#include "Horror/KvPeepholeActor.h"
+#include "Core/KvCharacter.h"
+#include "Subsystems/KvStorySubsystem.h"
+#include "Subsystems/KvHorrorSubsystem.h"
+#include "Horror/KvCreature.h"
+
+#include "Camera/CameraComponent.h"
+
+AKvPeepholeActor::AKvPeepholeActor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	EyeAnchor = CreateDefaultSubobject<USceneComponent>(TEXT("EyeAnchor"));
+	EyeAnchor->SetupAttachment(Root);
+	EyeAnchor->SetRelativeLocation(FVector(0.f, 0.f, 0.f));
+
+	PromptText = FText::FromString(TEXT("Посмотреть в глазок"));
+	StoryTag = TEXT("peephole");
+}
+
+void AKvPeepholeActor::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Глазок смотрит наружу: точка чуть внутри двери, взгляд — на площадку.
+	// Ориентацию задаём здесь, а не поворотом актора: дверь может стоять как угодно.
+	if (EyeAnchor)
+	{
+		EyeAnchor->SetWorldLocation(GetActorLocation() + GetActorForwardVector() * 3.f);
+		EyeAnchor->SetWorldRotation(FRotator(0.f, EyeYaw, 0.f));
+	}
+}
+
+FText AKvPeepholeActor::GetPromptText_Implementation() const
+{
+	if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
+	{
+		if (Story->IsPeepholeOpen()) return FText::FromString(TEXT("Отойти от глазка"));
+	}
+	return PromptText;
+}
+
+void AKvPeepholeActor::Interact_Implementation(AKvCharacter* Who)
+{
+	if (!Who) return;
+
+	if (bLooking) PullBack();
+	else LookIn(Who);
+}
+
+void AKvPeepholeActor::LookIn(AKvCharacter* Who)
+{
+	if (!Who || !Who->GetCamera()) return;
+
+	PreTransform = Who->GetActorTransform();
+	PreLocation = Who->GetCamera()->GetComponentLocation();
+	PreRotation = Who->GetCamera()->GetComponentRotation();
+	PreFov = Who->GetCamera()->FieldOfView;
+	(void)PreLocation; (void)PreRotation; (void)PreFov;
+
+	const FRotator EyeRot = EyeAnchor ? EyeAnchor->GetComponentRotation() : FRotator(0.f, EyeYaw, 0.f);
+	Who->EnterPeepholeView(EyeAnchor ? EyeAnchor->GetComponentLocation() : GetActorLocation(), EyeRot, PeepholeFov);
+
+	bLooking = true;
+	bViewActive = true;
+	LookTime = 0.f;
+
+	if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
+	{
+		Story->OpenPeephole();
+	}
+	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		HS->PlayPeepholeOn();
+	}
+}
+
+void AKvPeepholeActor::PullBack()
+{
+	bLooking = false;
+	bViewActive = false;
+	ViewAlpha = 0.f;
+
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (AKvCharacter* Chr = Cast<AKvCharacter>(PC->GetPawn()))
+		{
+			Chr->ExitPeepholeView();
+			if (AKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
+			{
+				Story->ClosePeephole();
+			}
+		}
+	}
+}
+
+void AKvPeepholeActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (!bLooking) return;
+	LookTime += DeltaSeconds;
+	ViewAlpha = FMath::Min(1.f, ViewAlpha + DeltaSeconds * 3.2f);
+
+	// очень медленное «дыхание» камеры у глазка
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (AKvCharacter* Chr = Cast<AKvCharacter>(PC->GetPawn()); Chr && Chr->GetCamera())
+		{
+			const float Sw = FMath::Sin(LookTime * 0.6f) * SwayAmplitude;
+			Chr->GetCamera()->SetWorldRotation(Chr->GetCamera()->GetComponentRotation() + FRotator(Sw * 0.12f, Sw * 0.05f, 0.f));
+		}
+	}
+}

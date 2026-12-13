@@ -1,0 +1,24 @@
+# Unreal
+Kvartira67/Binaries/
+Kvartira67/DerivedDataCache/
+Kvartira67/Intermediate/
+Kvartira67/Saved/
+Kvartira67/.vs/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+
+# Web-прототип: тяжёлые и производные артефакты не нужны в git
+kvartira67-slice/node_modules/
+kvartira67-slice/dist/
+kvartira67-slice/single/
+kvartira67-slice/_*.cjs
+kvartira67-slice/_*.png
+kvartira67-slice/shot-*.png
+kvartira67-slice/vendor/*.js.map
+
+node_modules/
+__pycache__/
+.DS_Store

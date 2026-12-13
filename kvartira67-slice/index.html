@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Квартира 67 — до полуночи · вертикальный срез</title>
+<style>
+  :root { --brass:#c9a05a; --ink:#e8dfc8; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#050607; overflow:hidden; color:var(--ink);
+    font-family:'Iowan Old Style','Palatino Linotype',Georgia,serif; }
+  canvas#c { display:block; width:100%; height:100%; }
+  #boot { position:fixed; inset:0; z-index:100; display:grid; place-items:center; background:#040506;
+    background-image:radial-gradient(ellipse at 50% 30%, #0d1013 0%, #040506 62%); transition:opacity .9s; }
+  #boot.gone { opacity:0; pointer-events:none; }
+  #boot .in { text-align:center; max-width:640px; padding:32px; animation:fadein 2.2s; }
+  #boot .k { font-size:11px; letter-spacing:.46em; text-transform:uppercase; color:#8a7a56; margin-bottom:28px; }
+  #boot h1 { font-size:clamp(44px,7vw,76px); font-weight:400; letter-spacing:.01em; margin:0; line-height:1;
+    color:#f2e8cf; text-shadow:0 0 60px rgba(255,190,120,.14); }
+  #boot h1 small { display:block; font-size:.30em; letter-spacing:.34em; color:#a2906c; margin-top:18px; text-transform:uppercase; }
+  #boot p { color:#9a8f77; font-size:15px; line-height:1.8; margin:26px auto; max-width:44ch; }
+  #boot .clock { font-size:64px; letter-spacing:.10em; color:#e8c98a; opacity:.75; margin:8px 0 26px;
+    font-variant-numeric:tabular-nums; text-shadow:0 0 40px rgba(255,180,90,.25); }
+  #boot .clock s { text-decoration:none; }
+  #boot .clock .bad { color:#ff5a4a; animation:jitter 3.4s infinite; }
+  @keyframes jitter { 0%,92%,100%{transform:none} 94%{transform:translate(2px,-1px)} 96%{transform:translate(-2px,1px)} }
+  #start-btn { pointer-events:auto; cursor:pointer; border:1px solid rgba(200,170,110,.45); background:rgba(200,170,110,.04);
+    color:#e6d7b2; font-family:inherit; font-size:13px; letter-spacing:.30em; text-transform:uppercase; padding:16px 46px;
+    border-radius:2px; transition:background .25s,border-color .25s; }
+  #start-btn:hover { background:rgba(200,170,110,.11); border-color:rgba(220,190,130,.8); }
+  #boot .tech { margin-top:34px; font-size:11px; letter-spacing:.16em; color:#4d4738; line-height:1.9; }
+  #boot .tech b { color:#6d6450; font-weight:400; }
+  @keyframes fadein { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+  #hudwrap { position:fixed; inset:0; z-index:10; }
+  #hud.hidden { opacity:0 !important; pointer-events:none; }
+  #hud { transition:opacity .9s; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hidden"></div>
+
+<div id="boot">
+  <div class="in">
+    <div class="k">вертикальный срез · глава 1</div>
+    <h1>Квартира 67<small>до полуночи</small></h1>
+    <div class="clock" id="boot-clock"><s>23</s>:<span class="bad">67</span></div>
+    <p>Ты просыпаешься в чужой квартире. На кухне горит свет, в коридоре кто-то стоит, а часы показывают время, которого не существует.</p>
+    <button id="start-btn">Войти</button>
+    <div class="tech">
+      <b>WASD</b> — идти &nbsp;·&nbsp; <b>Мышь</b> — смотреть &nbsp;·&nbsp; <b>E / ЛКМ</b> — взаимодействие<br>
+      <b>Shift</b> — быстрее &nbsp;·&nbsp; <b>J</b> — записи &nbsp;·&nbsp; <b>M</b> — звук &nbsp;·&nbsp; <b>Esc</b> — пауза<br>
+      нужен компьютер с мышью — это хоррор от первого лица<br>
+      наушники обязательны · звук синтезируется в браузере
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+<script>
+  (function () {
+    var c = document.createElement('canvas');
+    var ok = false;
+    try { ok = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { ok = false; }
+    if (!ok) {
+      document.body.innerHTML = '<div style="display:grid;place-items:center;height:100%;background:#050607;color:#b9a77e;font:16px/1.8 Georgia,serif;text-align:center;padding:40px"><div><h1 style="font-weight:400;color:#efe3c4">Квартира 67</h1><p>Для этого среза нужен WebGL2. Включи аппаратное ускорение в браузере —<br>без него квартира останется тёмной.</p></div></div>';
+    }
+    if ('ontouchstart' in window && !matchMedia('(pointer:fine)').matches) {
+      var t = document.createElement('div');
+      t.style.cssText = 'position:fixed;left:0;right:0;bottom:0;background:#111;color:#c8b88f;font:12px/1.5 Georgia,serif;padding:10px 14px;text-align:center;z-index:200';
+      t.textContent = 'Срез рассчитан на компьютер с мышью. Тач-управление появится в финальной версии.';
+      document.body.appendChild(t);
+    }
+  })();
+  // M — mute toggle (works before game init)
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyM' && window.game) {
+      window.game.audio.setMuted(!window.game.audio.muted);
+      window.game.hud.toast(window.game.audio.muted ? 'Звук выключен' : 'Звук включён');
+    }
+  });
+</script>
+</body>
+</html>

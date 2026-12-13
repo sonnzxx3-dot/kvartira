@@ -1,0 +1,164 @@
+﻿#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Core/KvTypes.h"
+#include "KvStorySubsystem.generated.h"
+
+class AKvCharacter;
+class AKvCreature;
+class AKvAtmosphere;
+class AKvHud;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FKvSubtitle, const FText&, Text);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FKvChapterChanged, EKvChapter, Chapter, int32, ClockMinutes);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FKvEndingReached, EKvEnding, Ending);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FKvTaskChanged, FName, Id, bool, bDone);
+
+/**
+ * Сердце сюжета: главы, часы (которые стоят на 23:67), стук, глазок, записка,
+ * ритуал у зеркала и выбор концовки. Все таймеры — через WorldTimerManager,
+ * чтобы пауза и реальное время не расходились.
+ *
+ * Веб-срез — прототип; здесь та же последовательность, но в терминах UE.
+ */
+UCLASS()
+class KVARTIRA67_API UKvStorySubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	// USubsystem
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	/** Вызывается персонажем каждый кадр. Здесь — триггеры зон и ритуал. */
+	void TickStory(float DeltaSeconds, const FVector& PlayerLocation, const FVector& EyeLocation, const FVector& EyeForward);
+
+	/** Единая точка входа для AKvInteractableActor. */
+	UFUNCTION(BlueprintCallable) void HandleInteraction(FName StoryTag, AKvCharacter* Who);
+
+	/** Запуск сценария — из BeginPlay геймода/игрока. */
+	UFUNCTION(BlueprintCallable) void StartStory();
+	UFUNCTION(BlueprintCallable) void ResetStory();
+
+	UFUNCTION(BlueprintCallable) void ToggleJournal();
+	UFUNCTION(BlueprintCallable) bool IsJournalOpen() const { return bJournalOpen; }
+	UFUNCTION(BlueprintCallable) void SetJournalOpen(bool bOpen);
+
+	/** HUD находит игрока через сабсистему. */
+	UFUNCTION(BlueprintPure) AKvCharacter* GetPlayerCharacter() const;
+
+	/** Показывать ли подсказку «Встать с кровати» / финальные титры. */
+	UFUNCTION(BlueprintCallable) void ShowHudPrompt(const FText& Text);
+	UFUNCTION(BlueprintCallable) void ClearHudPrompt();
+
+	/** Кто-то трогает ручку входной двери изнутри — свет в щели. */
+	UFUNCTION(BlueprintCallable) void SetDoorGapGlow(float Alpha);
+
+	UFUNCTION(BlueprintCallable) void AddTask(FName Id, const FText& Text);
+	UFUNCTION(BlueprintCallable) void CompleteTask(FName Id);
+	const TArray<FKvTask>& GetTasks() const { return Tasks; }
+
+	/** Часы: минуты от полуночи (0..~1500). 23:47 = 1427. */
+	UFUNCTION(BlueprintCallable) void SetClock(int32 Minutes, bool bJitter = false);
+	UFUNCTION(BlueprintCallable) int32 GetClockMinutes() const { return ClockMinutes; }
+	UFUNCTION(BlueprintCallable) FText GetClockText() const;
+
+	UFUNCTION(BlueprintCallable) void ShowSubtitle(const FText& Text, float Duration = 4.6f, bool bItalic = false);
+	UFUNCTION(BlueprintCallable) void ShowToast(const FText& Text);
+
+	UFUNCTION(BlueprintCallable) void SetCurrentChapter(EKvChapter NewChapter);
+	EKvChapter GetChapter() const { return Chapter; }
+
+	/** Записка на зеркале — называется ритуалом. */
+	UFUNCTION(BlueprintCallable) void OnRitualNoteRead();
+	UFUNCTION(BlueprintCallable) void DoLightsOff();
+	UFUNCTION(BlueprintCallable) void DoLightsOn();
+
+	UFUNCTION(BlueprintCallable) void TriggerKnockSequence();
+	UFUNCTION(BlueprintCallable) void OpenPeephole();
+	UFUNCTION(BlueprintCallable) void ClosePeephole();
+	UFUNCTION(BlueprintCallable) bool IsPeepholeOpen() const { return bPeepholeOpen; }
+
+	UFUNCTION(BlueprintCallable) void TriggerRitual();
+	UFUNCTION(BlueprintCallable) void ChooseEndingAndFinish();
+	EKvEnding GetEnding() const { return Ending; }
+
+	UPROPERTY(BlueprintAssignable) FKvSubtitle OnSubtitle;
+	UPROPERTY(BlueprintAssignable) FKvChapterChanged OnChapterChanged;
+	UPROPERTY(BlueprintAssignable) FKvEndingReached OnEndingReached;
+	UPROPERTY(BlueprintAssignable) FKvTaskChanged OnTaskChanged;
+
+	// --- флаги, которые читает Blueprint-логика квартиры ---
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") bool bWokeUp = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") bool bSawClock = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") bool bKnocked = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") bool bLookedThroughPeephole = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") bool bNoteRead = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") bool bLightsOff = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") bool bBedroomDoorClosed = false;
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") bool bRitualDone = false;
+
+	/** Ссылка на монстра в квартире — ставится его собственным BeginPlay. */
+	UPROPERTY(BlueprintReadWrite, Category = "Kvartira|Story") TWeakObjectPtr<AKvCreature> Creature;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Kvartira|Story") TWeakObjectPtr<AKvAtmosphere> Atmosphere;
+
+	/** Ссылка на HUD/игрока, чтобы не искать каждый кадр. */
+	UPROPERTY(BlueprintReadWrite, Category = "Kvartira|Story") TWeakObjectPtr<AKvCharacter> PlayerCharacter;
+
+	/** Текущая подсказка HUD (E). */
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") FText HudPrompt;
+
+	/** Игровая сцена: сюда пост-процесс и свет реагируют на страх. */
+	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") float Fear = 0.f;
+
+	/** Комната, где сейчас стоит игрок: для субтитров входа. */
+	UFUNCTION(BlueprintCallable) FName GetRoomAt(const FVector& Location) const;
+
+protected:
+	void TickZoneTriggers(float DeltaSeconds, const FVector& PlayerLocation, const FVector& EyeLocation, const FVector& EyeForward);
+	void TickRitual(float DeltaSeconds, const FVector& EyeLocation, const FVector& EyeForward);
+	void TickClock(float DeltaSeconds);
+
+	void EnterHallBeat();
+	void EnterBedroomBeat();
+	void EnterKitchenBeat();
+
+	void DoKnock();
+	void SpawnNoteOnMirror();
+
+	bool IsLookingAtBedroomMirror(const FVector& EyeLocation, const FVector& EyeForward) const;
+
+	FTransform StairwellSpawn() const;
+
+private:
+	TArray<FKvTask> Tasks;
+
+	EKvChapter Chapter = EKvChapter::Wake;
+	EKvEnding Ending = EKvEnding::None;
+
+	int32 ClockMinutes = 23 * 60 + 47;
+	bool bClockJitter = false;
+	bool bJournalOpen = false;
+	bool bStoryStarted = false;
+	bool bPeepholeOpen = false;
+	bool bPeepholeArrived = false;
+	bool bHallFigure = false;
+
+	float HallInTime = -1.f;
+	float PeepholeOpenTime = -1.f;
+	float RitualGazeTime = 0.f;
+	float NoteCooldown = 0.f;
+
+	FTimerHandle KnockTimerA, KnockTimerB, ClockJitterTimer, FinalTimer;
+
+	// одноразовые зоны
+	bool bHallEntered = false;
+	bool bKitchenEntered = false;
+	bool bBedroomEntered = false;
+	bool bBedroomEnteredFirstTime = false;
+
+	float MirrorLookAccum = 0.f;
+};
