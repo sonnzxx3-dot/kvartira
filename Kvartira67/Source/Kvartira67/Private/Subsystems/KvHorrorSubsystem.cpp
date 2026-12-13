@@ -171,6 +171,11 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	Wave->SoundGroup = SOUNDGROUP_Default;
 	Wave->bLooping = (Kind == 8 || Kind == 9);   // сердцебиение и дыхание — лупы
 
+	// DecompressionType публичное поле и по умолчанию DTYPE_Setup. В этом
+	// состоянии движок ищет СЖАТЫЕ данные (их у нас нет) и звучит тишиной.
+	// DTYPE_Preview = «PCM уже распакован и лежит в RawPCMData» — ровно наш случай.
+	Wave->DecompressionType = DTYPE_Preview;
+
 	// Копируем буфер в RawPCMData: движок сам создаст сэмпл при первом проигрывании.
 	Wave->RawPCMDataSize = PCM.Num() * sizeof(int16);
 	Wave->RawPCMData = static_cast<uint8*>(FMemory::Malloc(Wave->RawPCMDataSize));
