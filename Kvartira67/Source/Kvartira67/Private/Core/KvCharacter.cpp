@@ -184,29 +184,64 @@ void AKvCharacter::EnterPeepholeView(const FVector& EyeLocation, const FRotator&
 	Camera->bUsePawnControlRotation = false;
 	bInPeepholeView = true;
 	Camera->FieldOfView = FovOverride;
-	Camera->SetWorldLocationAndRotation(EyeLocation, EyeRotation);
+
+	// НЕ телепорт. Запоминаем старт и цель, а перелёт делаем в Tick —
+	// 0.45 секунды, SmoothStep. Рывок камеры на полтора метра читается
+	// как переключение камеры, а не как «я прижался к двери».
+	PeepFromLoc = Camera->GetComponentLocation();
+	PeepFromRot = Camera->GetComponentRotation();
+	PeepTargetLoc = EyeLocation;
+	PeepTargetRot = EyeRotation;
+	PeepBlend = 0.f;
+	bPeepBlending = true;
 }
 
 void AKvCharacter::ExitPeepholeView()
 {
 	if (!bInPeepholeView) return;
 
-	// Порядок важен. Сначала возвращаем тело на место, где игрок стоял до
-	// глазка, — иначе он остаётся с камерой у двери, а капсула в спальне.
+	// Тело возвращаем сразу: капсула должна стоять там, где игрок её
+	// оставил, независимо от того, как долго идёт перелёт камеры.
 	SetActorTransform(PrePeepholeTransform, false, nullptr, ETeleportType::TeleportPhysics);
 
-	Camera->FieldOfView = PrePeepholeFov;
-	// ВАЖНО: сначала относительная позиция, потом bUsePawnControlRotation.
-	// Если включить управление раньше, контроллер перетрёт смещение камеры
-	// в тот же кадр, и камера останется висеть у двери.
-	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
-	Camera->bUsePawnControlRotation = true;
+	// Обратный перелёт. Без него «отойти от глазка» было рывком из двери
+	// в спальню — резче, чем вход, потому что расстояние больше.
+	//
+	// НИКАКОГО SetTimer с локальным FTimerHandle: такой таймер нечем
+	// отменить. Если игрок за это время выйдет в меню или начнёт новую
+	// игру, лямбда прилетит в чужую сессию — ровно тот класс бага, от
+	// которого в этом проекте уже пришлось избавляться семь раз.
+	// Перелёт считается в Tick и сам знает, когда закончился.
+	bPeepBlending = true;
+	PeepBlend = 0.f;
+	PeepFromLoc = Camera->GetComponentLocation();
+	PeepFromRot = Camera->GetComponentRotation();
 
+	const FVector BodyLoc = PrePeepholeTransform.GetLocation()
+		+ FVector(0.f, 0.f, BaseCameraZ + GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	PeepTargetLoc = BodyLoc;
+	PeepTargetRot = FRotator(-4.f, PrePeepholeTransform.Rotator().Yaw, 0.f);
+
+	// Знак «идёт обратный перелёт»: Tick по нему поймёт, что по завершении
+	// надо вернуть управление, а не просто остановить камеру у глазка.
+	bPeepReturning = true;
+}
+
+void AKvCharacter::FinishPeepholeReturn()
+{
+	if (!Camera) return;
+
+	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
+	// FOV здесь НЕ присваиваем. При установке в BaseFov был бы скачок
+	// с глазкового 92 на 88 в одном кадре, а дальше его всё равно
+	// подхватит UpdateCameraMotion своим FInterpTo. Пусть догоняет
+	// плавно от текущего значения — без единого шва.
+	Camera->bUsePawnControlRotation = true;
 	bInPeepholeView = false;
+	bPeepBlending = false;
+	bPeepReturning = false;
 	SetFrozen(false);
 
-	// Возвращаем взгляд туда, куда игрок смотрел до глазка: иначе камера
-	// останется повёрнутой в сторону лестничной клетки.
 	if (AController* C = GetController())
 	{
 		C->SetControlRotation(FRotator(-4.f, PrePeepholeTransform.Rotator().Yaw, 0.f));
@@ -259,8 +294,27 @@ void AKvCharacter::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// У глазка камера стоит жёстко: ни дыхания, ни шага.
-	if (bInPeepholeView) return;
+	// У глазка камера стоит жёстко: ни дыхания, ни шага. Но ПЕРЕЛЁТ
+	// к глазку и обратно — плавный, и живёт он здесь, в Tick.
+	if (bInPeepholeView)
+	{
+		if (bPeepBlending)
+		{
+			PeepBlend = FMath::Min(1.f, PeepBlend + DeltaSeconds / 0.45f);
+			const float T = FMath::SmoothStep(0.f, 1.f, PeepBlend);
+			Camera->SetWorldLocationAndRotation(
+				FMath::Lerp(PeepFromLoc, PeepTargetLoc, T),
+				FMath::Lerp(PeepFromRot, PeepTargetRot, T));
+			if (PeepBlend >= 1.f)
+			{
+				bPeepBlending = false;
+				// Обратный перелёт закончился — вернуть управление в том же
+				// кадре, без таймеров и отложенных лямбд.
+				if (bPeepReturning) FinishPeepholeReturn();
+			}
+		}
+		return;
+	}
 
 	UpdateCameraMotion(DeltaSeconds);
 	UpdateFootsteps(DeltaSeconds);

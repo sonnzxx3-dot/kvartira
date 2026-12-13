@@ -91,6 +91,9 @@ protected:
 	 */
 	void UpdateFootsteps(float DeltaSeconds);
 
+	/** Завершение обратного перелёта из глазка: возврат управления и FOV. */
+	void FinishPeepholeReturn();
+
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira") UCameraComponent* Camera = nullptr;
 
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float WalkSpeed = 160.f;
@@ -129,5 +132,20 @@ private:
 	bool bInPeepholeView = false;
 
 	FTransform PrePeepholeTransform;
+
+	/**
+	 * Плавный подъезд к глазку. Раньше камера телепортировалась к двери
+	 * в одном кадре и обратно — рывок, который ловит даже неопытный глаз.
+	 * Теперь 0.45 с перелёта с SmoothStep по позиции и повороту.
+	 */
+	FVector PeepFromLoc;
+	FRotator PeepFromRot;
+	FVector PeepTargetLoc;
+	FRotator PeepTargetRot;
+	float PeepBlend = 1.f;          // 1 = перелёт закончен
+	bool bPeepBlending = false;
+	/** Идёт ОБРАТНЫЙ перелёт: по его концу вернуть управление и FOV. */
+	bool bPeepReturning = false;
+	float PeepBlendFromAlpha = 0.f;
 	float PrePeepholeFov = 88.f;
 };
