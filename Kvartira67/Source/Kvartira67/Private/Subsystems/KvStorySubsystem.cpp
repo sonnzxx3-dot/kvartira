@@ -591,8 +591,10 @@ void UKvStorySubsystem::SpawnNoteOnMirror()
 	{
 		if (!NoteActor.IsValid())
 		{
-			// Чуть впереди зеркала (стекло на X=6.09), чтобы не утонуть в нём.
-			const FVector Loc(6.02f * 100.f, 11.90f * 100.f, 1.62f * 100.f);
+			// Чуть впереди стекла (зеркало на X=6.09) и СМЕЩЁН ВБОК от центра:
+			// точка взаимодействия висит ровно в середине зеркала, и листок
+			// ровно там закрывал бы её своим силуэтом.
+			const FVector Loc(6.02f * 100.f, 11.68f * 100.f, 1.62f * 100.f);
 			FActorSpawnParameters Params;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
