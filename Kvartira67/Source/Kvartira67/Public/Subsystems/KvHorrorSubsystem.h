@@ -39,6 +39,15 @@ public:
 	UFUNCTION(BlueprintCallable) void PlayDoorCreakTick(const FVector& At, float DeltaSeconds);
 	UFUNCTION(BlueprintCallable) void PlayStinger();
 	UFUNCTION(BlueprintCallable) void PlayWhisper(float Intensity = 0.8f);
+
+	/**
+	 * Откуда звучит следующий шёпот. Вызывающий (фигура) ставит свою
+	 * точку перед вызовом — звук должен идти из комнаты, а не висеть
+	 * в наушниках. Публичное поле, а не параметр: PlayWhisper объявлена
+	 * как BlueprintCallable и менять её сигнатуру ради этого не стоит.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio")
+	FVector WhisperFrom = FVector::ZeroVector;
 	UFUNCTION(BlueprintCallable) void PlayClockTick();
 	UFUNCTION(BlueprintCallable) void PlayBreath();
 	UFUNCTION(BlueprintCallable) void PlayChildHum();

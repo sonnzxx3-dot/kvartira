@@ -377,7 +377,20 @@ void UKvHorrorSubsystem::PlayWhisper(float Intensity)
 	if (!GetWorld()) return;
 	USoundBase* Cue = WhisperCue ? WhisperCue : MakeProceduralSound(5);
 	if (!Cue) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), Cue, 0.35f * Intensity, FMath::FRandRange(0.9f, 1.1f));
+
+	// Шёпот звучит ИЗ ТОЧКИ, а не в голове. Единственный вызов — из
+	// AKvCreature::AppearAt, то есть шепчет фигура, которая стоит в
+	// конкретном месте: в конце коридора или за дверью. Как 2D этот
+	// звук приклеивался к наушникам, и фигура «шептала в ухо», даже
+	// когда стояла в другом конце квартиры — что выдавало её положение
+	// с точностью до наоборот.
+	const FVector At = WhisperFrom.IsNearlyZero()
+		? (GetWorld()->GetFirstPlayerController() && GetWorld()->GetFirstPlayerController()->GetPawn()
+			? GetWorld()->GetFirstPlayerController()->GetPawn()->GetActorLocation()
+			: FVector::ZeroVector)
+		: WhisperFrom;
+
+	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, 0.42f * Intensity, FMath::FRandRange(0.9f, 1.1f));
 }
 
 void UKvHorrorSubsystem::PlayClockTick()
