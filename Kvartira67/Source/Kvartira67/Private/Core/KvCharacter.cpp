@@ -272,39 +272,41 @@ void AKvCharacter::Tick(float DeltaSeconds)
 	// У глазка камера стоит жёстко: ни дыхания, ни шага.
 	if (bInPeepholeView) return;
 
-	UpdateBreathing(DeltaSeconds);
-	if (!bFrozen) UpdateHeadBob(DeltaSeconds);
+	UpdateCameraMotion(DeltaSeconds);
 }
 
-void AKvCharacter::UpdateBreathing(float DeltaSeconds)
+void AKvCharacter::UpdateCameraMotion(float DeltaSeconds)
 {
-	if (!Camera || bFrozen) return;
+	if (!Camera) return;
 
-	UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>();
-	const float Fear = HS ? HS->GetFear() : 0.f;
-	const float Rate = FMath::Lerp(0.22f, 1.1f, Fear);
-	BreathPhase += DeltaSeconds * Rate * 2.f * PI;
-	const float Ampl = FMath::Lerp(0.35f, 1.5f, Fear);   // см
-	BreathOffsetZ = FMath::Sin(BreathPhase) * Ampl;
+	const bool bMoving = GetVelocity().Size2D() >= 1.f;
 
-	// В покое камера дышит; при ходьбе к дыханию добавляется шаг (см. UpdateHeadBob).
-	if (GetVelocity().Size2D() < 1.f)
+	// --- дыхание: успокаивается, когда идёшь; частота растёт со страхом
+	if (!bFrozen)
 	{
-		Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ + BreathOffsetZ));
+		UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>();
+		const float Fear = HS ? HS->GetFear() : 0.f;
+		const float Rate = FMath::Lerp(0.22f, 1.1f, Fear);
+		BreathPhase += DeltaSeconds * Rate * 2.f * PI;
+		const float Ampl = FMath::Lerp(0.35f, 1.5f, Fear);   // см
+		BreathOffsetZ = FMath::Sin(BreathPhase) * Ampl;
 	}
-}
 
-void AKvCharacter::UpdateHeadBob(float DeltaSeconds)
-{
-	const float Speed = GetVelocity().Size2D();
-	const float Norm = FMath::Clamp(Speed / FMath::Max(WalkSpeed, 0.01f), 0.f, 1.6f);
-	BobPhase += DeltaSeconds * BobFrequency * Norm;
+	// --- шаг: только на ходу
+	float BobZ = 0.f;
+	float BobY = 0.f;
+	if (!bFrozen && bMoving)
+	{
+		const float Speed = GetVelocity().Size2D();
+		const float Norm = FMath::Clamp(Speed / FMath::Max(WalkSpeed, 0.01f), 0.f, 1.6f);
+		BobPhase += DeltaSeconds * BobFrequency * Norm;
+		BobZ = FMath::Sin(BobPhase * 2.f) * BobAmplitude * Norm;
+		BobY = FMath::Sin(BobPhase) * BobAmplitude * 0.6f * Norm;
+	}
 
-	// Смещение считается ОТ базовой высоты каждый кадр: если прибавлять к текущему,
-	// камера уползает вверх/вбок за несколько секунд ходьбы.
-	const float Z = FMath::Sin(BobPhase * 2.f) * BobAmplitude * 1.0f * Norm;
-	const float Y = FMath::Sin(BobPhase) * BobAmplitude * 0.6f * Norm;
-	// Камера смотрит по контроллеру (bUsePawnControlRotation), поэтому крена здесь нет —
-	// только смещение: вверх-вниз и чуть вбок.
-	Camera->SetRelativeLocation(FVector(0.f, Y, BaseCameraZ + BreathOffsetZ + Z));
+	// ВАЖНО: одна запись за кадр, из суммы. Раньше UpdateBreathing и
+	// UpdateHeadBob вызывались подряд и оба делали SetRelativeLocation —
+	// второй затирал первый. Из-за этого дыхание пропадало на ходу,
+	// а стоящий герой «не дышал» после первой же остановки.
+	Camera->SetRelativeLocation(FVector(0.f, BobY, BaseCameraZ + BreathOffsetZ + BobZ));
 }

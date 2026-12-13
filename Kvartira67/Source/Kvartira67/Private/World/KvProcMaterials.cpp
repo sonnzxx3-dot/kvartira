@@ -5,12 +5,19 @@
 #include "Engine/Texture2D.h"
 #include "Serialization/BulkData.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+// ВАЖНО: выражения материала и MaterialShared живут ТОЛЬКО в редакторе.
+// Без этого #if сборка Game/Shipping падает на «cannot open include file:
+// MaterialExpressionTextureSampleParameter2D.h» — файла в установленном
+// движке просто нет для не-редакторских целей.
+#if WITH_EDITOR
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "MaterialShared.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#endif
 #include "Materials/MaterialInterface.h"
 #include "UObject/UObjectGlobals.h"
 #include "Engine/Engine.h"
