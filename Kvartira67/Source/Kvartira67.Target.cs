@@ -9,7 +9,7 @@ public class Kvartira67Target : TargetRules
 		// UE 5.8 требует минимум V7: при V6 редактор выдаёт «Target Upgrade Required»
 		// и модуль не собирается. V7 включает актуальные дефолты сборки (C++20 и др.).
 		DefaultBuildSettings = BuildSettingsVersion.V7;
-		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
+		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
 		ExtraModuleNames.Add("Kvartira67");
 	}
 }

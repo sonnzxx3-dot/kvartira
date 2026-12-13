@@ -5,6 +5,7 @@
 #include "Horror/KvCreature.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/SceneComponent.h"
 
 AKvPeepholeActor::AKvPeepholeActor()
 {

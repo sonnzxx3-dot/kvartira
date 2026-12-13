@@ -431,6 +431,12 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 	}
 }
 
+void UKvStorySubsystem::TriggerKnockSequence()
+{
+	// Публичная точка входа для Blueprint/консоли: тот же стук, что по сюжету.
+	DoKnock();
+}
+
 void UKvStorySubsystem::DoKnock()
 {
 	if (bKnocked) return;
