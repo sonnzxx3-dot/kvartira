@@ -107,6 +107,12 @@ UMaterial* UKvProcMaterials::MakeBaseMaterial()
 	UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_KvBase"));
 	if (!Mat) return nullptr;
 
+	// Базовый материал обязан жить столько же, сколько процесс: это корень
+	// для ВСЕХ MID квартиры. Без AddToRoot первый же сборщик мусора его
+	// заберёт, а Cached останется висячим — и каждое следующее
+	// UMaterialInstanceDynamic::Create(Base) пойдёт по освобождённой памяти.
+	Mat->AddToRoot();
+
 	Mat->SetShadingModel(MSM_DefaultLit);
 	Mat->TwoSided = false;
 
