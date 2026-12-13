@@ -38,6 +38,24 @@ public:
 	void SetJournalVisible(bool bVisible) { bJournalVisible = bVisible; }
 	bool IsEndingShown() const { return bEndingShown; }
 
+	/**
+	 * Заголовок главы в титре. Раньше он был жёстко зашит словом
+	 * «ГЛАВА ПЕРВАЯ» и не менялся никогда, хотя сюжет проходит пять
+	 * глав: Пробуждение, Первый стук, Глазок, Зеркало, Финал.
+	 *
+	 * В public, а не в protected: зовётся из AKvPlayerController.
+	 */
+	UFUNCTION(BlueprintCallable) void SetChapterSubtitle(const FString& InChapterName);
+
+	/**
+	 * Короткая вспышка в правом верхнем углу: «задача выполнена».
+	 * До неё выполненная задача не давала НИКАКОЙ обратной связи —
+	 * галочка появлялась только в журнале, который надо ещё открыть.
+	 *
+	 * В public: зовётся из AKvPlayerController.
+	 */
+	UFUNCTION(BlueprintCallable) void ShowTaskDone(const FString& TaskText);
+
 protected:
 	void DrawCrosshair();
 	void DrawClock();
@@ -52,20 +70,8 @@ protected:
 	void DrawTaskDone();
 	void DrawChapter();
 
-	/**
-	 * Заголовок главы в титре. Раньше он был жёстко зашит словом
-	 * «ГЛАВА ПЕРВАЯ» и не менялся никогда, хотя сюжет проходит пять
-	 * глав: Пробуждение, Первый стук, Глазок, Зеркало, Финал.
-	 */
-	void SetChapterSubtitle(const FString& InChapterName);
 
 	void DrawCentered(const FString& Text, float Y, const FLinearColor& Color, class UFont* Font, float Scale = 1.f);
-	/**
-	 * Короткая вспышка в правом верхнем углу: «задача выполнена».
-	 * До неё выполненная задача не давала НИКАКОЙ обратной связи —
-	 * галочка появлялась только в журнале, который надо ещё открыть.
-	 */
-	void ShowTaskDone(const FString& TaskText);
 
 	void DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, const FLinearColor& Color, float Scale = 1.f, bool bCenter = false, bool bItalic = false);
 	FString WrapText(const FString& In, float MaxWidth, float Scale) const;
