@@ -1,6 +1,5 @@
 ﻿#include "Core/KvCharacter.h"
 #include "Core/KvPlayerController.h"
-#include "Core/KvInputConfig.h"
 #include "Subsystems/KvHorrorSubsystem.h"
 #include "Subsystems/KvStorySubsystem.h"
 #include "Interaction/KvInteractable.h"
@@ -8,10 +7,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "EnhancedInputComponent.h"
-#include "EnhancedInputSubsystems.h"
-#include "Engine/LocalPlayer.h"
-#include "InputActionValue.h"
+#include "Components/InputComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 
@@ -68,93 +64,66 @@ void AKvCharacter::BeginPlay()
 	});
 	GetWorld()->GetTimerManager().SetTimer(H, WakeDelegate, 1.0f, false);
 
-	// Контекст управления нужен до первой привязки, а привязка идёт раньше BeginPlay.
-	// Поэтому грузим здесь и ещё раз — лениво — из SetupPlayerInputComponent.
-	EnsureInputActions();
-	AddMappingContext();
-}
-
-void AKvCharacter::EnsureInputActions()
-{
-	// Идемпотентно: если ассеты уже есть (Blueprint подставил), ничего не трогаем.
-	if (!DefaultMapping) DefaultMapping = UKvInputConfig::LoadDefaultMapping();
-	if (!IA_Move)     IA_Move     = UKvInputConfig::GetAction(UKvInputConfig::MoveActionName);
-	if (!IA_Look)     IA_Look     = UKvInputConfig::GetAction(UKvInputConfig::LookActionName);
-	if (!IA_Interact) IA_Interact = UKvInputConfig::GetAction(UKvInputConfig::InteractActionName);
-	if (!IA_Journal)  IA_Journal  = UKvInputConfig::GetAction(UKvInputConfig::JournalActionName);
-	if (!IA_Mute)     IA_Mute     = UKvInputConfig::GetAction(UKvInputConfig::MuteActionName);
-	if (!IA_Pause)    IA_Pause    = UKvInputConfig::GetAction(UKvInputConfig::PauseActionName);
-	if (!IA_Sprint)   IA_Sprint   = UKvInputConfig::GetAction(UKvInputConfig::SprintActionName);
-}
-
-void AKvCharacter::AddMappingContext()
-{
-	if (!DefaultMapping) return;
-
-	if (APlayerController* PC = Cast<APlayerController>(GetController()))
-	{
-		if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
-		{
-			// уже добавлен? AddMappingContext идемпотентен по (context, priority), но
-			// лишние вызовы копят стек — проверим явно.
-			Sub->RemoveMappingContext(DefaultMapping);
-			Sub->AddMappingContext(DefaultMapping, 0);
-		}
-	}
 }
 
 void AKvCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
-	// ВАЖНО: движок вызывает этот метод РАНЬШЕ BeginPlay. Если действия ещё не
-	// загружены, все BindAction молча пропускаются и герой не двигается вообще.
-	EnsureInputActions();
-	AddMappingContext();
+	if (!PlayerInputComponent) return;
 
-	UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent);
-	if (!EIC) return;
+	// Классический ввод через именованные оси/действия.
+	// Оси и клавиши описаны в Config/DefaultInput.ini — так W даёт +1, а S даёт -1.
+	// BindAxisKey здесь не годится: он вернул бы +1 и на W, и на S.
+	PlayerInputComponent->BindAxis(TEXT("MoveForward"), this, &AKvCharacter::MoveForward);
+	PlayerInputComponent->BindAxis(TEXT("MoveRight"),   this, &AKvCharacter::MoveRight);
+	PlayerInputComponent->BindAxis(TEXT("Turn"),        this, &AKvCharacter::LookYaw);
+	PlayerInputComponent->BindAxis(TEXT("LookUp"),      this, &AKvCharacter::LookPitch);
 
-	if (IA_Move)     EIC->BindAction(IA_Move,     ETriggerEvent::Triggered, this, &AKvCharacter::Move);
-	if (IA_Look)     EIC->BindAction(IA_Look,     ETriggerEvent::Triggered, this, &AKvCharacter::Look);
-	if (IA_Interact) EIC->BindAction(IA_Interact, ETriggerEvent::Started,   this, &AKvCharacter::InteractPressed);
-	if (IA_Journal)  EIC->BindAction(IA_Journal,  ETriggerEvent::Started,   this, &AKvCharacter::JournalPressed);
-	if (IA_Mute)     EIC->BindAction(IA_Mute,     ETriggerEvent::Started,   this, &AKvCharacter::MutePressed);
-	if (IA_Pause)    EIC->BindAction(IA_Pause,    ETriggerEvent::Started,   this, &AKvCharacter::PausePressed);
-	if (IA_Sprint)
-	{
-		EIC->BindAction(IA_Sprint, ETriggerEvent::Started,   this, &AKvCharacter::SprintStarted);
-		EIC->BindAction(IA_Sprint, ETriggerEvent::Completed, this, &AKvCharacter::SprintStopped);
-	}
+	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed,  this, &AKvCharacter::InteractPressed);
+	PlayerInputComponent->BindAction(TEXT("Journal"),  IE_Pressed,  this, &AKvCharacter::JournalPressed);
+	PlayerInputComponent->BindAction(TEXT("Mute"),     IE_Pressed,  this, &AKvCharacter::MutePressed);
+	PlayerInputComponent->BindAction(TEXT("Pause"),    IE_Pressed,  this, &AKvCharacter::PausePressed);
+	PlayerInputComponent->BindAction(TEXT("Sprint"),   IE_Pressed,  this, &AKvCharacter::SprintStarted);
+	PlayerInputComponent->BindAction(TEXT("Sprint"),   IE_Released, this, &AKvCharacter::SprintStopped);
+
 }
 
-void AKvCharacter::Move(const FInputActionValue& Value)
+void AKvCharacter::MoveForward(float Value)
 {
-	const FVector2D Axis = Value.Get<FVector2D>();
-	if (bFrozen || Axis.IsNearlyZero()) return;
+	if (bFrozen || FMath::IsNearlyZero(Value)) return;
+	AddMovementInput(GetActorForwardVector(), Value);
 
-	AddMovementInput(GetActorForwardVector(), Axis.Y);
-	AddMovementInput(GetActorRightVector(), Axis.X);
-
-	// шаги идут в сабсистему звука/страха: слышимость зависит от скорости
 	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
 	{
-		HS->RegisterFootstep(FMath::Sqrt(Axis.SizeSquared()) * (bSprinting ? 1.4f : 1.0f));
+		HS->RegisterFootstep(FMath::Abs(Value) * (bSprinting ? 1.4f : 1.0f));
 	}
 }
 
-void AKvCharacter::Look(const FInputActionValue& Value)
+void AKvCharacter::MoveRight(float Value)
 {
-	if (bFrozen) return;
-	const FVector2D V = Value.Get<FVector2D>();
+	if (bFrozen || FMath::IsNearlyZero(Value)) return;
+	AddMovementInput(GetActorRightVector(), Value);
 
-	// Mouse2D отдаёт дельту в ПИКСЕЛЯХ за кадр (10..60). AddControllerYawInput ждёт
-	// доли градуса, поэтому пиксели умножаем на малый коэффициент. Без этого камера
-	// делает оборот на 180° за один взмах.
-	const float Scale = LookSensitivity * 0.10f;
-	AddControllerYawInput(V.X * Scale);
-	// AddControllerPitchInput(+) смотрит вниз, а мышь вверх должна поднимать взгляд
-	AddControllerPitchInput(-V.Y * Scale);
+	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+	{
+		HS->RegisterFootstep(FMath::Abs(Value) * (bSprinting ? 1.4f : 1.0f));
+	}
+}
+
+void AKvCharacter::LookYaw(float Value)
+{
+	if (bFrozen || FMath::IsNearlyZero(Value)) return;
+	// MouseX приходит в пикселях за кадр — AddControllerYawInput ждёт «единицы»
+	AddControllerYawInput(Value * LookSensitivity * 0.10f);
+}
+
+void AKvCharacter::LookPitch(float Value)
+{
+	if (bFrozen || FMath::IsNearlyZero(Value)) return;
+	// мышь вверх должна поднимать взгляд: AddControllerPitchInput(+) смотрит вниз,
+	// поэтому ось LookUp в DefaultInput.ini объявлена с Scale=-1.
+	AddControllerPitchInput(Value * LookSensitivity * 0.10f);
 }
 
 void AKvCharacter::InteractPressed()

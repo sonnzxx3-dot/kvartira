@@ -1,6 +1,7 @@
 ﻿#include "World/KvProcMaterials.h"
 #include "Kvartira67.h"
 
+#include "Engine/Texture.h"
 #include "Engine/Texture2D.h"
 #include "Serialization/BulkData.h"
 #include "Materials/MaterialInstanceDynamic.h"

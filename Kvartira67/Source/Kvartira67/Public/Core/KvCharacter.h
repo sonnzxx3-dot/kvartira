@@ -7,8 +7,6 @@
 class UCameraComponent;
 class USpringArmComponent;
 class UCharacterMovementComponent;
-class UInputMappingContext;
-class UInputAction;
 class AKvPlayerController;
 
 /**
@@ -26,10 +24,6 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
-
-	/** Ленивая загрузка IMC/IA: работает и до BeginPlay, и без Content-ассетов. */
-	void EnsureInputActions();
-	void AddMappingContext();
 
 	/** Взгляд в глазок: камера переезжает к двери, управление замораживается. */
 	void EnterPeepholeView(const FVector& EyeLocation, const FRotator& EyeRotation, float FovOverride);
@@ -52,8 +46,11 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float EyeHeight = 165.f;
 
 protected:
-	void Move(const struct FInputActionValue& Value);
-	void Look(const struct FInputActionValue& Value);
+	/** Классический ввод: оси и действия через UInputComponent. Ассеты не нужны. */
+	void MoveForward(float Value);
+	void MoveRight(float Value);
+	void LookYaw(float Value);
+	void LookPitch(float Value);
 	void InteractPressed();
 	void JournalPressed();
 	void MutePressed();
@@ -65,15 +62,6 @@ protected:
 	void UpdateHeadBob(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira") UCameraComponent* Camera = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputMappingContext* DefaultMapping = nullptr;
-	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputAction* IA_Move = nullptr;
-	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputAction* IA_Look = nullptr;
-	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputAction* IA_Interact = nullptr;
-	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputAction* IA_Journal = nullptr;
-	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputAction* IA_Mute = nullptr;
-	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputAction* IA_Pause = nullptr;
-	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputAction* IA_Sprint = nullptr;
 
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float WalkSpeed = 160.f;
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float SprintSpeed = 300.f;
