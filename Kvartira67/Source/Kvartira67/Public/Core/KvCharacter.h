@@ -94,6 +94,13 @@ protected:
 	/** Завершение обратного перелёта из глазка: возврат управления и FOV. */
 	void FinishPeepholeReturn();
 
+	/**
+	 * Жёстко прекратить режим глазка: без перелёта, без звука, без возврата
+	 * FOV-интерполяцией. Только для рестарта и смены мира, где героя всё
+	 * равно телепортирует.
+	 */
+	void AbortPeepholeView();
+
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira") UCameraComponent* Camera = nullptr;
 
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float WalkSpeed = 160.f;

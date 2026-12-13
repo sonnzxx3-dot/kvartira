@@ -1,4 +1,4 @@
-﻿#include "Horror/KvPeepholeActor.h"
+#include "Horror/KvPeepholeActor.h"
 #include "Core/KvCharacter.h"
 #include "Subsystems/KvStorySubsystem.h"
 #include "Subsystems/KvHorrorSubsystem.h"
@@ -97,6 +97,28 @@ void AKvPeepholeActor::PullBack()
 			{
 				Story->ClosePeephole();
 			}
+		}
+	}
+}
+
+void AKvPeepholeActor::ForceClose()
+{
+	bLooking = false;
+	bViewActive = false;
+	ViewAlpha = 0.f;
+
+	if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
+	{
+		Story->ClosePeephole();
+	}
+
+	// Никакого PlayPeepholeOn: на рестарте герой уже не у двери,
+	// щелчок замка прозвучал бы из пустого коридора.
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (AKvCharacter* Chr = Cast<AKvCharacter>(PC->GetPawn()))
+		{
+			Chr->AbortPeepholeView();
 		}
 	}
 }
