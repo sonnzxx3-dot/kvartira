@@ -53,6 +53,12 @@ public:
 	UFUNCTION(BlueprintCallable) void PlayChildHum();
 	UFUNCTION(BlueprintCallable) void PlayPeepholeOn();
 
+	/**
+	 * Свет гаснет: щелчок выключателя + «вздох дома».
+	 * Раньше самый громкий по смыслу момент игры проходил в тишине.
+	 */
+	UFUNCTION(BlueprintCallable) void PlayLightsOut(const FVector& At);
+
 	UFUNCTION(BlueprintCallable) void ToggleMute();
 
 	/**
@@ -134,4 +140,7 @@ protected:
 	// Дыхание создаётся единственным путём — из UnfreezeBreathing, — а до
 	// этого BreathComp просто nullptr, то есть «заморожено» и без флага.
 	FTimerHandle MixTimer;
+	/** Таймер «вздоха дома» после щелчка. Полем, а не локальной: локальный
+	 *  FTimerHandle нечем отменить, и на рестарте он прилетит в чужую сессию. */
+	FTimerHandle LightsSighTimer;
 };
