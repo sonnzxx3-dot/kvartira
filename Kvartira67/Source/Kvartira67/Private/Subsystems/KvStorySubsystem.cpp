@@ -91,13 +91,17 @@ void UKvStorySubsystem::StartStory()
 		}
 	}
 
-	// Помечаем стартовую комнату как «уже посещённую»: иначе её сюжетный бит
-	// сработает на первом кадре и перебьёт вступление.
+	// Помечаем стартовую комнату как «уже посещённую» — но НЕ спальню: игрок
+	// в ней просыпается, и реплика про спальню должна прозвучать позже, когда
+	// он очнётся. Вступление всё равно идёт первым (см. bWokeUp ниже).
 	if (PlayerCharacter.IsValid())
 	{
 		const FName StartRoom = GetRoomAt(PlayerCharacter->GetActorLocation());
-		if (StartRoom == TEXT("bedroom")) bBedroomEntered = true;
-		else if (StartRoom == TEXT("hall")) bHallEntered = true;
+		// Спальню НЕ помечаем посещённой: игрок в ней просыпается, и реплика
+		// «Спальня Веры. Здесь всё осталось как было» должна прозвучать, когда
+		// он встанет и оглядится. Иначе этот сюжетный бит не срабатывал вообще
+		// (EnterBedroomBeat вызывался только при ВХОДЕ в комнату, а входа не было).
+		if (StartRoom == TEXT("hall")) bHallEntered = true;
 		else if (StartRoom == TEXT("kitchen")) bKitchenEntered = true;
 	}
 
@@ -208,7 +212,9 @@ void UKvStorySubsystem::TickZoneTriggers(float DeltaSeconds, const FVector& Play
 		EnterKitchenBeat();
 	}
 
-	if (!bBedroomEntered && Room == TEXT("bedroom"))
+	// Реплику про спальню даём только ПОСЛЕ того, как герой очнулся: иначе она
+	// перебивает вступление на первом же кадре (игрок спит в спальне).
+	if (!bBedroomEntered && bWokeUp && Room == TEXT("bedroom"))
 	{
 		bBedroomEntered = true;
 		EnterBedroomBeat();
@@ -331,8 +337,10 @@ void UKvStorySubsystem::EnterKitchenBeat()
 
 void UKvStorySubsystem::EnterBedroomBeat()
 {
+	// Задачу «Найти зеркало» здесь НЕ закрываем: она закрывается только
+	// реальным взаимодействием с зеркалом. Иначе она гасилась просто за то,
+	// что игрок стоит в спальне, — ещё до того, как он вообще посмотрел.
 	ShowSubtitle(FText::FromString(TEXT("Спальня Веры. Здесь всё осталось как было.")), 4.6f);
-	CompleteTask(TEXT("mirror"));
 }
 
 void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
