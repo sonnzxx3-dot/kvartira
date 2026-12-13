@@ -420,8 +420,8 @@ void AKvApartmentBuilder::BuildApartment()
 		Box(TEXT("Toilet"),      FVector(-0.45f, 6.6f, 0.22f), FVector(0.42f, 0.55f, 0.44f), Soft);
 
 		// --- подоконники и шторы на кухне и в спальне
-		Box(TEXT("KitchenCurtain"), FVector(6.05f, 7.5f, 1.55f), FVector(0.06f, 2.2f, 1.5f), Fabric);
-		Box(TEXT("BedroomCurtain"), FVector(6.12f, 11.7f, 1.55f), FVector(0.06f, 2.2f, 1.5f), Fabric);
+		Box(TEXT("KitchenCurtain"), FVector(6.05f, 5.55f, 1.55f), FVector(0.06f, 1.5f, 1.5f), Fabric);
+		Box(TEXT("BedroomCurtain"), FVector(6.12f, 10.30f, 1.55f), FVector(0.06f, 1.3f, 1.5f), Fabric);
 
 		// --- лестничная клетка: перила, почтовые ящики, лампа
 		Box(TEXT("StairRail"),   FVector(3.35f, 15.6f, 1.0f), FVector(0.07f, 4.6f, 0.07f), Wood);

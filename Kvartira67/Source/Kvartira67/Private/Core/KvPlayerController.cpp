@@ -8,6 +8,7 @@
 #include "World/KvDoorActor.h"
 #include "World/KvFlickerLight.h"
 #include "World/KvAtmosphere.h"
+#include "World/KvApartmentSettings.h"
 #include "Horror/KvCreature.h"
 #include "Horror/KvPeepholeActor.h"
 
@@ -255,14 +256,30 @@ void AKvPlayerController::StartOver()
 		Story->StartStory();
 	}
 
-	// герой на старт
-	FVector StartLoc(415.f, 1110.f, 95.f);
-	FRotator StartRot(0.f, -90.f, 0.f);
+	// Герой на старт. Берём настройку проекта — она знает про спальню.
+	// Раньше здесь был цикл по ЛЮБОМУ PlayerStart: дефолтный с карты в (0,0,0)
+	// уводил игрока за пределы квартиры при каждом рестарте.
+	FVector StartLoc(254.f, 1005.f, 95.f);
+	FRotator StartRot(0.f, 0.f, 0.f);
+
+	if (const UKvApartmentSettings* S = GetDefault<UKvApartmentSettings>())
+	{
+		if (!S->PlayerStartLocation.IsNearlyZero())
+		{
+			StartLoc = S->PlayerStartLocation;
+			StartRot = S->PlayerStartRotation;
+		}
+	}
+	// Наш собственный PlayerStart главнее всего.
 	for (TActorIterator<APlayerStart> It(W); It; ++It)
 	{
-		StartLoc = It->GetActorLocation();
-		StartRot = It->GetActorRotation();
-		break;
+		if (It->ActorHasTag(TEXT("KV_PlayerStart"))
+			|| It->GetActorNameOrLabel().Contains(TEXT("KV_PlayerStart")))
+		{
+			StartLoc = It->GetActorLocation();
+			StartRot = It->GetActorRotation();
+			break;
+		}
 	}
 	PlacePawnAtStart(StartLoc, StartRot);
 
