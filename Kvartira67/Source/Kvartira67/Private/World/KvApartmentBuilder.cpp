@@ -209,16 +209,23 @@ AKvInteractableActor* AKvApartmentBuilder::Prop(const FString& Name, const FVect
 	// и выключатель) получали один куб 6x22x22 с материалом двери. Зеркало
 	// выглядело как деревянный кружок на стене — игрок не понимал, что это
 	// зеркало, и не смотрел в него.
-	const bool bIsMirror = Tag.ToString().StartsWith(TEXT("mirror"));
-	const FVector Size = bIsMirror
-		? FVector(0.06f, 0.60f, 0.90f)
-		: FVector(0.06f, 0.22f, 0.22f);
+	// У каждого предмета свой силуэт. Раньше ВСЕ пропсы были одним кубом
+	// 6x22x22 с материалом двери: на кухне часы не отличались от выключателя,
+	// а выключатель — от куска плинтуса.
+	const FString TagStr = Tag.ToString();
+	const bool bIsMirror = TagStr.StartsWith(TEXT("mirror"));
+	const bool bIsClock  = TagStr.StartsWith(TEXT("clock"));
+
+	FVector Size(0.06f, 0.22f, 0.22f);            // выключатель и прочее мелкое
+	EKvPalette Pal = EKvPalette::Door;
+	if (bIsMirror)      { Size = FVector(0.06f, 0.60f, 0.90f); Pal = EKvPalette::Mirror; }
+	else if (bIsClock)  { Size = FVector(0.10f, 0.38f, 0.38f); Pal = EKvPalette::Ceiling; }
 
 	if (UStaticMesh* Cube = GetCubeMesh())
 	{
 		P->Mesh->SetStaticMesh(Cube);
 		P->Mesh->SetRelativeScale3D(Size);
-		UMaterialInterface* Mat = UKvProcMaterials::Get(bIsMirror ? EKvPalette::Mirror : EKvPalette::Door);
+		UMaterialInterface* Mat = UKvProcMaterials::Get(Pal);
 		if (Mat) P->Mesh->SetMaterial(0, Mat);
 	}
 	return P;
