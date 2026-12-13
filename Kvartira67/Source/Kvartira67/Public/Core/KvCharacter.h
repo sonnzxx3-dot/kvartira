@@ -47,6 +47,9 @@ public:
 	 * В public: зовётся из AKvPeepholeActor::ForceClose.
 	 */
 	UFUNCTION(BlueprintCallable) void AbortPeepholeView();
+
+	/** Идёт финальное падение: герой уже лежит, управление снято. */
+	UFUNCTION(BlueprintPure) bool IsInFinalFall() const { return bFinalFall; }
 	void ExitPeepholeView();
 
 	/** Кинематографичная «съезжающая» камера для финала. */

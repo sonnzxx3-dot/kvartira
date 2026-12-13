@@ -229,6 +229,29 @@ void AKvHud::DrawHUD()
 
 	DrawPeepholeMask();
 
+	// ФИНАЛЬНОЕ ПАДЕНИЕ: герой уже лежит на полу.
+	// От трёх до трёх с половиной секунд (пока идёт задержка перед
+	// карточкой концовки) HUD продолжал рисовать прицел в центре
+	// экрана, часы, подсказку E и тосты — поверх накренённой камеры
+	// и входящей в комнату фигуры. Это самый сильный кадр игры, и он
+	// был залеплен интерфейсом от только что закончившейся игры.
+	bool bDowned = false;
+	if (APlayerController* PC = PlayerOwner)
+	{
+		if (const AKvCharacter* Chr = Cast<AKvCharacter>(PC->GetPawn()))
+		{
+			bDowned = Chr->IsInFinalFall();
+		}
+	}
+
+	if (bDowned)
+	{
+		// оставляем только реплику: она говорит, что происходит
+		DrawSubtitleBlock();
+		DrawStartFade();
+		return;
+	}
+
 	if (PeepholeAmount < 0.9f)
 	{
 		DrawCrosshair();
