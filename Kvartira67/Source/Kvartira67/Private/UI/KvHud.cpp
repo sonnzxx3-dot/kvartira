@@ -72,12 +72,18 @@ void AKvHud::ShowEndingCard(EKvEnding Ending)
 {
 	EndingKind = Ending;
 	bEndingShown = true;
+	// Всегда с чистого листа: без сброса вторая концовка в той же сессии
+	// появилась бы сразу, без затемнения — оно уже «доиграно» до 1.0.
+	EndingFade = 0.f;
 }
 
 void AKvHud::HideEndingCard()
 {
 	bEndingShown = false;
 	EndingKind = EKvEnding::None;
+	// Сбрасываем затемнение: иначе после «Пройти снова» экран остался бы
+	// чёрным до первого кадра новой игры.
+	EndingFade = 0.f;
 }
 
 void AKvHud::DrawHUD()
@@ -469,7 +475,17 @@ void AKvHud::DrawEnding()
 {
 	const float CY = Canvas->ClipY * 0.5f;
 
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.985f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	// Медленное погружение в чёрное: 1.8 секунды. Карточка проявляется
+	// вслед за ним, а не вместе — иначе игрок читает текст, пока картинка
+	// ещё не ушла, и оба слоя борются за внимание.
+	EndingFade = FMath::Min(1.f, EndingFade + GetWorld()->GetDeltaSeconds() / 1.8f);
+	const float Fade = FMath::SmoothStep(0.f, 1.f, EndingFade);
+	// Текст начинает проявляться после 60% затемнения.
+	const float TextA = FMath::SmoothStep(0.f, 1.f, FMath::Clamp((EndingFade - 0.6f) / 0.4f, 0.f, 1.f));
+
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.985f * Fade), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+
+	if (TextA <= 0.01f) return;
 
 	FString Title = TEXT("Петля");
 	FString Body = TEXT("Ты вышел. И вернулся. Дверь 67 снова заперта изнутри, а на кухне часы опять показывают 23:67. Вера так и не вернулась — потому что её никогда не теряли. Её оставили.");
@@ -485,8 +501,8 @@ void AKvHud::DrawEnding()
 		Body = TEXT("Дверь закрыта, свет погас, ты смотришь — и в зеркале наконец не ты. Вера уходит по коридору в свою комнату. Часы показывают 23:68. Впервые за восемь лет они идут дальше.");
 	}
 
-	DrawCentered(TEXT("КОНЦОВКА"), CY - 150.f, FLinearColor(0.62f, 0.54f, 0.38f, 0.9f), FontSmall, 0.9f);
-	DrawCentered(Title, CY - 106.f, FLinearColor(0.96f, 0.92f, 0.84f, 1.f), FontBig, 1.9f);
+	DrawCentered(TEXT("КОНЦОВКА"), CY - 150.f, FLinearColor(0.62f, 0.54f, 0.38f, 0.9f * TextA), FontSmall, 0.9f);
+	DrawCentered(Title, CY - 106.f, FLinearColor(0.96f, 0.92f, 0.84f, TextA), FontBig, 1.9f);
 
 	const FString Wrapped = WrapText(Body, 620.f, 1.f);
 	TArray<FString> Lines;
@@ -494,7 +510,7 @@ void AKvHud::DrawEnding()
 	float LY = CY - 40.f;
 	for (const FString& L : Lines)
 	{
-		DrawCentered(L, LY, FLinearColor(0.80f, 0.77f, 0.71f, 0.95f), FontSmall, 1.f);
+		DrawCentered(L, LY, FLinearColor(0.80f, 0.77f, 0.71f, 0.95f * TextA), FontSmall, 1.f);
 		LY += 26.f;
 	}
 
@@ -502,9 +518,9 @@ void AKvHud::DrawEnding()
 	// CY+226 = 476 при высоте 500 — текст упирался в самый край и обрезался.
 	// Теперь гарантированно 26 и 58 px от низа.
 	DrawCentered(TEXT("Enter — пройти снова      Esc — выход"),
-		Canvas->ClipY - 58.f, FLinearColor(0.55f, 0.50f, 0.40f, 0.85f), FontSmall, 0.95f);
+		Canvas->ClipY - 58.f, FLinearColor(0.55f, 0.50f, 0.40f, 0.85f * TextA), FontSmall, 0.95f);
 	DrawCentered(TEXT("Вертикальный срез на Unreal Engine 5.8. Полная игра — дальше."),
-		Canvas->ClipY - 26.f, FLinearColor(0.36f, 0.33f, 0.27f, 0.8f), FontSmall, 0.85f);
+		Canvas->ClipY - 26.f, FLinearColor(0.36f, 0.33f, 0.27f, 0.8f * TextA), FontSmall, 0.85f);
 }
 
 void AKvHud::DrawCentered(const FString& Text, float Y, const FLinearColor& Color, class UFont* Font, float Scale)
