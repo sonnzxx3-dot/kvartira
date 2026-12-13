@@ -1,3 +1,3 @@
-#include "World/KvApartmentSettings.h"
+﻿#include "World/KvApartmentSettings.h"
 
 // Настройки — только данные. Читаются в AKvGameMode::EnsurePlayableWorld().
