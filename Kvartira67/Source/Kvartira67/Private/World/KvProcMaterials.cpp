@@ -26,7 +26,33 @@
 
 namespace
 {
+	// ВАЖНО: сырой UMaterialInterface* в статической TMap — это НЕ ссылка,
+	// которую видит сборщик мусора. Материалы создаются как transient и
+	// живут только в GCache; после первого же прохода GC они собирались,
+	// и указатели в кэше становились висячими. Проявлялось так: первые
+	// секунды квартира нормальная, потом стены разом сереют или игра
+	// падает при MaterialInstanceDynamic::Create на освобождённом объекте.
+	//
+	// Держим их в корне, как и положено долгоживущему кэшу.
 	TMap<uint8, UMaterialInterface*> GCache;
+
+	/** Регистрирует объект в корне GC и запоминает, что уже зарегистрирован. */
+	void RootAndCache(uint8 Key, UMaterialInterface* Mat)
+	{
+		if (!Mat) return;
+		Mat->AddToRoot();
+		GCache.Add(Key, Mat);
+	}
+
+	/** Снимает с корня — вызывается только из ResetCache. */
+	void UnrootCache()
+	{
+		for (TPair<uint8, UMaterialInterface*>& Pair : GCache)
+		{
+			if (IsValid(Pair.Value)) Pair.Value->RemoveFromRoot();
+		}
+		GCache.Empty();
+	}
 
 	// Процедурные текстуры: детерминированный шум без RNG — чтобы картинка не «кипела» между запусками.
 	float Hash(int32 X, int32 Y, int32 Seed)
@@ -370,7 +396,7 @@ UMaterialInterface* UKvProcMaterials::Get(EKvPalette Palette)
 
 	if (Result)
 	{
-		GCache.Add(Key, Result);
+		RootAndCache(Key, Result);
 		if (Palette == EKvPalette::WallHall)
 		{
 			UE_LOG(LogKvartira, Log, TEXT("материалы: Content/Materials пуст — работаю на процедурных"));
@@ -381,5 +407,7 @@ UMaterialInterface* UKvProcMaterials::Get(EKvPalette Palette)
 
 void UKvProcMaterials::ResetCache()
 {
-	GCache.Empty();
+	// Снимаем с корня: иначе загруженные материалы не освободятся до конца
+	// процесса, а между сессиями их может накопиться много.
+	UnrootCache();
 }
