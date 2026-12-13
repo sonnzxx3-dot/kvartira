@@ -57,6 +57,13 @@ private:
 	 */
 	UFUNCTION() void HandleTaskChanged(FName TaskId, bool bDone);
 
+	/**
+	 * Сменилась глава. До этой подписки FKvChapterChanged бродкастился
+	 * в пустоту, а титр всегда писал «ГЛАВА ПЕРВАЯ», хотя сюжет проходит
+	 * пять глав. Игрок не понимал, что продвинулся.
+	 */
+	UFUNCTION() void HandleChapterChanged(EKvChapter NewChapter, int32 InClockMinutes);
+
 	TWeakObjectPtr<AKvCharacter> CachedCharacter;
 	bool bEndingReached = false;
 	float FocusTimer = 0.f;
