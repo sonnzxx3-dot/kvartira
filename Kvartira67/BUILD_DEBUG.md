@@ -1,17 +1,30 @@
-# Как получить настоящую ошибку сборки
+﻿# Как получить настоящую ошибку сборки
 
 Окно «Kvartira67 could not be compiled. Try rebuilding from source manually»
 ничего не говорит. Настоящая ошибка — в логе. Три способа, от простого к точному.
 
-## 1. Лог UnrealBuildTool (самый быстрый)
+## 1. Скрипт (проще всего)
 
-После неудачной сборки открой в Проводнике:
+Запусти двойным кликом **`GET_BUILD_LOG.bat`** в корне проекта.
+Он сам найдёт лог, скопирует его на рабочий стол как
+`KVARTIRA_BUILD_LOG.txt` и покажет строки с ошибками.
+
+## 1b. Вручную
+
+Лог лежит в **LOCALAPPDATA**, а не в APPDATA. Это разные папки:
 
 ```
-%APPDATA%\Unreal Engine\UnrealBuildTool\Log.txt
+%LOCALAPPDATA%\UnrealBuildTool\Log.txt
 ```
 
-(вставь этот путь в адресную строку Проводника — `%APPDATA%` раскроется сам)
+Вставь путь в адресную строку Проводника. Если файла нет — попробуй:
+
+```
+%LOCALAPPDATA%\Unreal Engine\UnrealBuildTool\Log.txt
+```
+
+Та папка, где ты был на скриншоте (`AppData\Roaming\Unreal Engine\UnrealBuildTool`)
+содержит только `BuildConfiguration.xml` — лога там не бывает.
 
 В самом низу файла будет строка вида:
 

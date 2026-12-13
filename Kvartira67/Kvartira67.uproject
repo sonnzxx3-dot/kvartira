@@ -11,15 +11,9 @@
 			"AdditionalDependencies": [
 				"Engine",
 				"CoreUObject",
-				"EnhancedInput",
 				"InputCore"
 			]
 		}
 	],
-	"Plugins": [
-		{
-			"Name": "EnhancedInput",
-			"Enabled": true
-		}
-	]
+	"Plugins": []
 }

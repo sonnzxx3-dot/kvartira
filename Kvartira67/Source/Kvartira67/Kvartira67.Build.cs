@@ -1,4 +1,4 @@
-using UnrealBuildTool;
+﻿using UnrealBuildTool;
 
 public class Kvartira67 : ModuleRules
 {
@@ -10,7 +10,7 @@ public class Kvartira67 : ModuleRules
 		// зависимости сборки и риск, что проект не откроется на чужой машине.
 		PublicDependencyModuleNames.AddRange(new[]
 		{
-			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
+			"Core", "CoreUObject", "Engine", "InputCore",
 
 			// UDeveloperSettings наследуют UKvInputConfig и UKvApartmentSettings,
 			// а их заголовки — ПУБЛИЧНЫЕ. Значит модуль обязан быть публичным:
