@@ -186,8 +186,9 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EKvPalette Palette)
 	UObject* Outer = GetTransientPackage();
 	if (GEngine)
 	{
-		const TArray<FWorldContext>& Contexts = GEngine->GetWorldContexts();
-		for (const FWorldContext& Ctx : Contexts)
+		// GetWorldContexts() отдаёт TIndirectArray, а не TArray: подставлять
+		// ссылку на TArray нельзя, а range-for по нему работает как есть.
+		for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
 		{
 			if (UWorld* W = Ctx.World())
 			{
@@ -217,23 +218,25 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EKvPalette Palette)
 	MID->SetVectorParameterValue(FName("BaseColor"), Tint);
 
 	// Процедурная текстура: обои, паркет, линолеум, плитка, бетон.
-	FColor Base(255, 255, 255), Dark(200, 200, 200), Light(255, 255, 255);
+	// Имена с суффиксом Color: Base/Dark/Light затеняли бы UMaterialInterface* Base
+	// выше, и компилятор справедливо ругается на несовпадение типов.
+	FColor BaseColor(255, 255, 255), DarkColor(200, 200, 200), LightColor(255, 255, 255);
 	int32 Kind = 4; // бетон по умолчанию
 	switch (Palette)
 	{
-	case EKvPalette::WallHall:     Base = FColor(150, 130, 100); Dark = FColor(120, 102, 76);  Light = FColor(190, 172, 140); Kind = 0; break;
-	case EKvPalette::WallBedroom:  Base = FColor(145, 128, 112); Dark = FColor(112, 98, 88);   Light = FColor(180, 164, 148); Kind = 0; break;
-	case EKvPalette::WallKitchen:  Base = FColor(140, 145, 122); Dark = FColor(110, 115, 96);  Light = FColor(170, 175, 154); Kind = 0; break;
-	case EKvPalette::Parlor:       Base = FColor(92, 64, 42);    Dark = FColor(60, 40, 26);     Light = FColor(130, 96, 66);   Kind = 1; break;
-	case EKvPalette::Linoleum:     Base = FColor(118, 110, 82);  Dark = FColor(92, 86, 62);     Light = FColor(150, 142, 112); Kind = 2; break;
-	case EKvPalette::Tile:         Base = FColor(168, 166, 158); Dark = FColor(140, 138, 130);  Light = FColor(196, 194, 186); Kind = 3; break;
-	case EKvPalette::Concrete:     Base = FColor(104, 102, 96);  Dark = FColor(78, 76, 72);     Light = FColor(136, 134, 128); Kind = 4; break;
-	case EKvPalette::Door:         Base = FColor(96, 70, 46);    Dark = FColor(70, 50, 32);     Light = FColor(124, 96, 66);   Kind = 1; break;
-	case EKvPalette::DoorEntrance: Base = FColor(72, 50, 36);    Dark = FColor(52, 36, 26);     Light = FColor(96, 70, 50);    Kind = 4; break;
-	case EKvPalette::Ceiling:      Base = FColor(200, 196, 186); Dark = FColor(176, 172, 162);  Light = FColor(220, 216, 208); Kind = 4; break;
+	case EKvPalette::WallHall:     BaseColor = FColor(150, 130, 100); DarkColor = FColor(120, 102, 76);  LightColor = FColor(190, 172, 140); Kind = 0; break;
+	case EKvPalette::WallBedroom:  BaseColor = FColor(145, 128, 112); DarkColor = FColor(112, 98, 88);   LightColor = FColor(180, 164, 148); Kind = 0; break;
+	case EKvPalette::WallKitchen:  BaseColor = FColor(140, 145, 122); DarkColor = FColor(110, 115, 96);  LightColor = FColor(170, 175, 154); Kind = 0; break;
+	case EKvPalette::Parlor:       BaseColor = FColor(92, 64, 42);    DarkColor = FColor(60, 40, 26);     LightColor = FColor(130, 96, 66);   Kind = 1; break;
+	case EKvPalette::Linoleum:     BaseColor = FColor(118, 110, 82);  DarkColor = FColor(92, 86, 62);     LightColor = FColor(150, 142, 112); Kind = 2; break;
+	case EKvPalette::Tile:         BaseColor = FColor(168, 166, 158); DarkColor = FColor(140, 138, 130);  LightColor = FColor(196, 194, 186); Kind = 3; break;
+	case EKvPalette::Concrete:     BaseColor = FColor(104, 102, 96);  DarkColor = FColor(78, 76, 72);     LightColor = FColor(136, 134, 128); Kind = 4; break;
+	case EKvPalette::Door:         BaseColor = FColor(96, 70, 46);    DarkColor = FColor(70, 50, 32);     LightColor = FColor(124, 96, 66);   Kind = 1; break;
+	case EKvPalette::DoorEntrance: BaseColor = FColor(72, 50, 36);    DarkColor = FColor(52, 36, 26);     LightColor = FColor(96, 70, 50);    Kind = 4; break;
+	case EKvPalette::Ceiling:      BaseColor = FColor(200, 196, 186); DarkColor = FColor(176, 172, 162);  LightColor = FColor(220, 216, 208); Kind = 4; break;
 	}
 
-	if (UTexture2D* Tex = MakeTexture(256, Base, Dark, Light, Kind, static_cast<int32>(Palette) + 17))
+	if (UTexture2D* Tex = MakeTexture(256, BaseColor, DarkColor, LightColor, Kind, static_cast<int32>(Palette) + 17))
 	{
 		MID->SetTextureParameterValue(FName("BaseColorTexture"), Tex);
 		MID->SetTextureParameterValue(FName("Texture"), Tex);

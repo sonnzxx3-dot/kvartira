@@ -92,7 +92,7 @@ void AKvPeepholeActor::PullBack()
 		if (AKvCharacter* Chr = Cast<AKvCharacter>(PC->GetPawn()))
 		{
 			Chr->ExitPeepholeView();
-			if (AKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
+			if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
 			{
 				Story->ClosePeephole();
 			}

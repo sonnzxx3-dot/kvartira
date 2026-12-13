@@ -23,6 +23,10 @@ AKvGameMode::AKvGameMode()
 	PlayerControllerClass = AKvPlayerController::StaticClass();
 	bStartPlayersAsSpectators = false;
 	BuilderClass = AKvApartmentBuilder::StaticClass();
+
+	// HUDClass объявлен в AGameModeBase — здесь ему и место. В APlayerController
+	// такого поля нет, поэтому строку оттуда пришлось убрать.
+	HUDClass = AKvHud::StaticClass();
 }
 
 void AKvGameMode::EnsurePlayableWorld()

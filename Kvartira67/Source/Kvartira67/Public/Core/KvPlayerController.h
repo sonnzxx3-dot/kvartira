@@ -39,7 +39,7 @@ public:
 	UFUNCTION(BlueprintCallable) bool IsEndingReached() const { return bEndingReached; }
 	UFUNCTION(BlueprintCallable) void SetInputLocked(bool bLocked);
 
-	AKvCharacter* GetKvCharacter() const;
+	AKvCharacter* GetKvCharacter();
 
 	/** Дальность взаимодействия, в САНТИМЕТРАХ (2.4 м). */
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Interact") float InteractRange = 240.f;
