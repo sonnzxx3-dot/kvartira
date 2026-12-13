@@ -298,6 +298,10 @@ void AKvApartmentBuilder::BuildApartment()
 	Lintel(TEXT("Lintel_Living"),   0.55f, 4.5f, 1.45f, 4.5f);
 	Lintel(TEXT("Lintel_Bedroom"),  2.0f, 10.55f, 2.0f, 11.45f);
 	Lintel(TEXT("Lintel_Entrance"), 0.45f, 13.5f, 1.35f, 13.5f);
+	// Ванная и кладовая: проёмы были прорублены до ПОТОЛКА — над ними зияла
+	// щель 2.02..2.80 м, через которую из коридора был виден верх ванной.
+	Lintel(TEXT("Lintel_Bath"),    0.f, 6.0f, 0.f, 7.3f);
+	Lintel(TEXT("Lintel_Storage"), 0.f, 10.4f, 0.f, 11.2f);
 
 	// ---------- стены: те же проёмы, что в веб-срезе
 	int32 W = 0;
