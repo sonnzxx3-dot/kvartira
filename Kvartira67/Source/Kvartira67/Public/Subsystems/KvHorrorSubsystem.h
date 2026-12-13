@@ -5,6 +5,8 @@
 #include "KvHorrorSubsystem.generated.h"
 
 class USoundBase;
+class USoundWaveProcedural;
+class USoundWave;
 class USoundMix;
 class USoundAttenuation;
 class UAudioComponent;
@@ -43,6 +45,22 @@ public:
 	UFUNCTION(BlueprintCallable) void PlayPeepholeOn();
 
 	UFUNCTION(BlueprintCallable) void ToggleMute();
+
+	/**
+	 * Процедурные звуки: проект обязан звучать БЕЗ единого ассета.
+	 * Пустой USoundBase в свойствах означал полную тишину — ни стука, ни
+	 * шагов, и даже страх не рос. Теперь каждый кью генерируется кодом.
+	 * Kind: 0 — стук, 1 — скрип, 2 — шаг, 3 — стингер, 4 — тиканье часов.
+	 */
+	USoundBase* MakeProceduralSound(int32 Kind);
+
+	/** Ленивые геттеры: если Blueprint не подставил ассет, берём процедурный. */
+	USoundBase* GetKnockSound();
+	USoundBase* GetFootstepSound();
+	USoundBase* GetStingerSound();
+	USoundBase* GetClockSound();
+	USoundBase* GetCreakSound();
+
 	UFUNCTION(BlueprintCallable) bool IsMuted() const { return bMuted; }
 
 	UFUNCTION(BlueprintCallable) void UnfreezeBreathing();
@@ -58,6 +76,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* DoorCreakCue = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* StingerCue = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* WhisperCue = nullptr;
+
+	/** Сгенерированные звуки: живут в памяти, ассетов не требуют. */
+	UPROPERTY(Transient) TMap<int32, TObjectPtr<USoundBase>> ProceduralCache;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* ClockCue = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* ChildHumCue = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Audio") USoundBase* PeepholeCue = nullptr;
