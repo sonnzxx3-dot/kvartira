@@ -51,13 +51,17 @@ void AKvDoorActor::Interact_Implementation(AKvCharacter* Who)
 {
 	if (bLocked)
 	{
+		// Сюжет ДОЛЖЕН узнать о попытке, даже если дверь не поддалась.
+		// Раньше здесь стоял голый return, и ветка door_entrance в
+		// HandleInteraction — тост «Дверь не поддаётся» плюс страх +0.15
+		// за каждую попытку — не выполнялась НИ РАЗУ. Игрок дёргал ручку,
+		// слышал звук и не получал ни строчки текста.
+		//
+		// Теперь вызываем HandleInteraction напрямую: ToggleOpen по-прежнему
+		// не трогаем, полотно остаётся закрытым.
 		if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
 		{
-			Story->ShowToast(LockedText);
-		}
-		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
-		{
-			HS->PlayDoorRattle(GetActorLocation());
+			Story->HandleInteraction(StoryTag, Who);
 		}
 		return;
 	}
