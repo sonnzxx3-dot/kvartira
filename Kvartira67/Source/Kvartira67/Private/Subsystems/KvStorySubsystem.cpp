@@ -10,6 +10,9 @@
 #include "World/KvAtmosphere.h"
 #include "World/KvFlickerLight.h"
 #include "Components/PointLightComponent.h"
+// GetScaledBoxExtent у комнаты: тип UBoxComponent объявлен вперёд в
+// заголовке, а вызываем мы его метод — нужен полный тип.
+#include "Components/BoxComponent.h"
 
 #include "Engine/World.h"
 // AActor::StaticClass() для лампы в щели — явно, а не через цепочку
@@ -326,12 +329,23 @@ bool UKvStorySubsystem::IsLookingAtBedroomMirror(const FVector& EyeLocation, con
 FName UKvStorySubsystem::GetRoomAt(const FVector& Location) const
 {
 	// Объёмы комнат, если расставлены в уровне, точнее жёсткой таблицы.
+	//
+	// Берём НАИМЕНЬШИЙ подходящий объём, а не первый попавшийся: порядок
+	// TActorIterator не определён, и если дизайнер поставит объём коридора
+	// внахлёст со спальней, комната определялась бы случайно — в одной
+	// загрузке спальней, в другой коридором. Сейчас объёмы не пересекаются,
+	// но правило должно быть устойчивым, а не зависеть от везения.
 	if (UWorld* W = GetWorld())
 	{
+		AKvRoomVolume* Best = nullptr;
+		float BestVol = TNumericLimits<float>::Max();
 		for (TActorIterator<AKvRoomVolume> It(W); It; ++It)
 		{
-			if (It->ContainsPoint(Location)) return It->RoomId;
+			if (!It->ContainsPoint(Location)) continue;
+			const float Vol = It->Bounds ? It->Bounds->GetScaledBoxExtent().GetAbsMax() : 0.f;
+			if (Vol < BestVol) { BestVol = Vol; Best = *It; }
 		}
+		if (Best) return Best->RoomId;
 	}
 
 	// Планировка та же, что в веб-срезе (метры -> сантиметры).
