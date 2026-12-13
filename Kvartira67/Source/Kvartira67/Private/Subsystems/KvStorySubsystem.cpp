@@ -53,6 +53,17 @@ void UKvStorySubsystem::ResetStory()
 		// WakeTimer тоже надо гасить: иначе после рестарта «просыпание» может
 		// прилететь дважды — от старого таймера и от нового StartStory.
 		W->GetTimerManager().ClearTimer(WakeTimer);
+
+		// Все отложенные реплики прошлой игры. Без этого в новую игру
+		// прилетали субтитры из старой: «В конце коридора кто-то стоял»,
+		// «Ещё раз. Дважды», записка на зеркале и карточка концовки.
+		W->GetTimerManager().ClearTimer(HallFigureTimer);
+		W->GetTimerManager().ClearTimer(KnockDelayTimer);
+		W->GetTimerManager().ClearTimer(MirrorLineTimer);
+		W->GetTimerManager().ClearTimer(NoteSpawnTimer);
+		W->GetTimerManager().ClearTimer(DoorWarnTimer);
+		W->GetTimerManager().ClearTimer(EndingDelayTimer);
+		W->GetTimerManager().ClearTimer(FigureHideTimer);
 	}
 
 	Tasks.Reset();
@@ -327,15 +338,13 @@ void UKvStorySubsystem::EnterHallBeat()
 {
 	SetCurrentChapter(EKvChapter::FirstKnock);
 
-	FTimerHandle H;
-	GetWorld()->GetTimerManager().SetTimer(H, [this]()
+	GetWorld()->GetTimerManager().SetTimer(HallFigureTimer, [this]()
 	{
 		ShowSubtitle(FText::FromString(TEXT("В конце коридора кто-то стоял. Ростом под два метра.")), 5.0f);
 		if (Creature.IsValid())
 		{
 			Creature->AppearAt(FVector(100.f, 520.f, 0.f), FRotator(0.f, 90.f, 0.f));
-			FTimerHandle HideH;
-			GetWorld()->GetTimerManager().SetTimer(HideH, [this]() { if (Creature.IsValid()) Creature->Vanish(); }, 2.6f, false);
+			GetWorld()->GetTimerManager().SetTimer(FigureHideTimer, [this]() { if (Creature.IsValid()) Creature->Vanish(); }, 2.6f, false);
 		}
 	}, 9.0f, false);
 }
@@ -368,8 +377,7 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 
 		if (!bKnocked)
 		{
-			FTimerHandle H;
-			GetWorld()->GetTimerManager().SetTimer(H, [this]() { DoKnock(); }, 4.0f, false);
+			GetWorld()->GetTimerManager().SetTimer(KnockDelayTimer, [this]() { DoKnock(); }, 4.0f, false);
 		}
 		return;
 	}
@@ -401,8 +409,7 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 			ShowToast(FText::FromString(TEXT("Записка прочитана")));
 
 			// вторая реплика — после первой, иначе она мгновенно перетрёт её
-			FTimerHandle H;
-			GetWorld()->GetTimerManager().SetTimer(H, [this]()
+			GetWorld()->GetTimerManager().SetTimer(MirrorLineTimer, [this]()
 			{
 				ShowSubtitle(KvText::MirrorLine, 4.4f);
 			}, 5.6f, false);
@@ -572,8 +579,7 @@ void UKvStorySubsystem::ClosePeephole()
 
 	if (!bNoteRead)
 	{
-		FTimerHandle H;
-		GetWorld()->GetTimerManager().SetTimer(H, [this]() { SpawnNoteOnMirror(); }, 2.2f, false);
+		GetWorld()->GetTimerManager().SetTimer(NoteSpawnTimer, [this]() { SpawnNoteOnMirror(); }, 2.2f, false);
 	}
 }
 
@@ -787,8 +793,7 @@ void UKvStorySubsystem::DoLightsOff()
 
 	if (!bBedroomDoorClosed)
 	{
-		FTimerHandle H;
-		GetWorld()->GetTimerManager().SetTimer(H, [this]()
+		GetWorld()->GetTimerManager().SetTimer(DoorWarnTimer, [this]()
 		{
 			ShowSubtitle(FText::FromString(TEXT("Дверь в спальню ещё открыта.")), 4.0f);
 		}, 3.4f, false);
@@ -871,8 +876,7 @@ void UKvStorySubsystem::ChooseEndingAndFinish()
 	UWorld* W = GetWorld();
 	if (!W) return;
 
-	FTimerHandle H;
-	W->GetTimerManager().SetTimer(H, [this]()
+	W->GetTimerManager().SetTimer(EndingDelayTimer, [this]()
 	{
 		OnEndingReached.Broadcast(Ending);
 	}, 3.2f, false);
