@@ -5,6 +5,10 @@
 #include "Core/KvCharacter.h"
 
 #include "Engine/Canvas.h"
+// FCanvasTextItem и EFontDrawStyle объявлены именно здесь; Engine/Canvas.h
+// подтягивает их не во всех конфигурациях, и курсив без этого include
+// не собрался бы.
+#include "CanvasItem.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "InputCoreTypes.h"
@@ -30,7 +34,7 @@ void AKvHud::ShowSubtitle(const FText& Text, float Duration, bool bItalic)
 	SubtitleText = Text;
 	SubtitleDuration = Duration;
 	SubtitleTime = Duration;
-	(void)bItalic;
+	SubtitleItalic = bItalic;
 }
 
 void AKvHud::ShowToast(const FText& Text, float Duration)
@@ -225,7 +229,7 @@ void AKvHud::DrawSubtitleBlock()
 	const float CX = Canvas->ClipX * 0.5f;
 	const float Y = FMath::Max(Canvas->ClipY * 0.62f, Canvas->ClipY - 96.f - BlockH);
 
-	DrawWrappedText(S, CX, Y, MaxW, FLinearColor(0.93f, 0.90f, 0.84f, 1.f), 1.15f, true);
+	DrawWrappedText(S, CX, Y, MaxW, FLinearColor(0.93f, 0.90f, 0.84f, 1.f), 1.15f, true, SubtitleItalic);
 }
 
 void AKvHud::DrawPromptBlock()
@@ -349,7 +353,6 @@ void AKvHud::DrawCentered(const FString& Text, float Y, const FLinearColor& Colo
 
 void AKvHud::DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, const FLinearColor& Color, float Scale, bool bCenter, bool bItalic)
 {
-	(void)bItalic;
 	TArray<FString> Lines;
 	Text.ParseIntoArray(Lines, TEXT("\n"), false);
 	float LY = Y;
@@ -360,7 +363,22 @@ void AKvHud::DrawWrappedText(const FString& Text, float X, float Y, float MaxWid
 
 		const float W = XL * Scale;
 		const float LX = bCenter ? X - W * 0.5f : X;
-		DrawText(L, Color, LX, LY, FontSmall, Scale);
+
+		if (bItalic)
+		{
+			// FCanvasTextItem умеет курсив через Style, у старого AHUD::DrawText
+			// такого параметра нет вовсе — поэтому раньше флаг молча терялся.
+			FCanvasTextItem Item(FVector2D(LX, LY), FText::FromString(L), FontSmall, Color);
+			Item.Scale = FVector2D(Scale, Scale);
+			Item.bCentreX = false;
+			Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.85f));
+			Item.Style = EFontDrawStyle::Italic;
+			Canvas->DrawItem(Item);
+		}
+		else
+		{
+			DrawText(L, Color, LX, LY, FontSmall, Scale);
+		}
 		LY += (YL + 6.f) * Scale;
 	}
 	(void)MaxWidth;
