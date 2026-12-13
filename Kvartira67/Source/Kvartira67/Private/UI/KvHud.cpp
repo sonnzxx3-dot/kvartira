@@ -253,7 +253,15 @@ void AKvHud::DrawJournal()
 	const float X = Canvas->ClipX - W - 40.f;
 	const float Y = 60.f;
 
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.72f), X, Y, W, 56.f + Story->GetTasks().Num() * 26.f + 16.f);
+	// Высота панели считается по ВИДИМЫМ задачам: раньше бралось общее число,
+	// и если задача скрыта (bHidden), внизу висела пустая полоса.
+	int32 VisibleCount = 0;
+	for (const FKvTask& T : Story->GetTasks())
+	{
+		if (!T.bHidden) ++VisibleCount;
+	}
+
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.72f), X, Y, W, 56.f + VisibleCount * 26.f + 16.f);
 	DrawText(TEXT("ЗАПИСИ"), Brass, X + 20.f, Y + 14.f, FontSmall, 0.95f);
 
 	float LY = Y + 46.f;
