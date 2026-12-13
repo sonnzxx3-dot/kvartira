@@ -85,6 +85,16 @@ void UKvStorySubsystem::StartStory()
 		}
 	}
 
+	// Помечаем стартовую комнату как «уже посещённую»: иначе её сюжетный бит
+	// сработает на первом кадре и перебьёт вступление.
+	if (PlayerCharacter.IsValid())
+	{
+		const FName StartRoom = GetRoomAt(PlayerCharacter->GetActorLocation());
+		if (StartRoom == TEXT("bedroom")) bBedroomEntered = true;
+		else if (StartRoom == TEXT("hall")) bHallEntered = true;
+		else if (StartRoom == TEXT("kitchen")) bKitchenEntered = true;
+	}
+
 	AddTask(TEXT("wake"), FText::FromString(TEXT("Встать с кровати")));
 	AddTask(TEXT("hall"), FText::FromString(TEXT("Выйти в коридор")));
 	AddTask(TEXT("clock"), FText::FromString(TEXT("Посмотреть на часы на кухне")));
@@ -277,7 +287,7 @@ void UKvStorySubsystem::EnterHallBeat()
 		ShowSubtitle(FText::FromString(TEXT("В конце коридора кто-то стоял. Ростом под два метра.")), 5.0f);
 		if (Creature.IsValid())
 		{
-			Creature->AppearAt(FVector(150.f, 1240.f, 0.f), FRotator(0.f, 180.f, 0.f));
+			Creature->AppearAt(FVector(100.f, 520.f, 0.f), FRotator(0.f, 90.f, 0.f));
 			FTimerHandle HideH;
 			GetWorld()->GetTimerManager().SetTimer(HideH, [this]() { if (Creature.IsValid()) Creature->Vanish(); }, 2.6f, false);
 		}

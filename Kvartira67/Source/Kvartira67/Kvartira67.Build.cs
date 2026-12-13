@@ -10,12 +10,11 @@ public class Kvartira67 : ModuleRules
 		// зависимости сборки и риск, что проект не откроется на чужой машине.
 		PublicDependencyModuleNames.AddRange(new[]
 		{
-			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput"
-		});
+			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
 
-		// UDeveloperSettings (настройки проекта в Project Settings) живёт в DeveloperSettings.
-		PrivateDependencyModuleNames.AddRange(new[]
-		{
+			// UDeveloperSettings наследуют UKvInputConfig и UKvApartmentSettings,
+			// а их заголовки — ПУБЛИЧНЫЕ. Значит модуль обязан быть публичным:
+			// с Private он даёт ошибку сборки в любом модуле, который их включит.
 			"DeveloperSettings"
 		});
 	}
