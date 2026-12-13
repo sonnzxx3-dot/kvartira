@@ -121,7 +121,7 @@ void AKvApartmentBuilder::Wall(const FString& Name, float X1, float Y1, float X2
 void AKvApartmentBuilder::Slab(const FString& Name, float X1, float Y1, float X2, float Y2, float Z, bool bCeiling, UMaterialInterface* Override)
 {
 	const FVector Center((X1 + X2) * 0.5f, (Y1 + Y2) * 0.5f, Z);
-	const FVector Size(FMath::Abs(X2 - X1), FMath::Abs(Y2 - Y1), 0.1f);
+	const FVector SlabSize(FMath::Abs(X2 - X1), FMath::Abs(Y2 - Y1), 0.1f);
 	UMaterialInterface* Mat = Override;
 	if (!Mat)
 	{
@@ -129,7 +129,7 @@ void AKvApartmentBuilder::Slab(const FString& Name, float X1, float Y1, float X2
 			? LoadMaterialByName(TEXT("M_Ceiling"), CeilingMaterial)
 			: LoadMaterialByName(TEXT("M_Floor"), FloorMaterial);
 	}
-	Box(Name, Center, Size, Mat);
+	Box(Name, Center, SlabSize, Mat);
 }
 
 AKvFlickerLight* AKvApartmentBuilder::Lamp(const FString& Name, const FVector& LocM, float Intensity, float Radius, float Temp, bool bFlicker, bool bDropouts)
