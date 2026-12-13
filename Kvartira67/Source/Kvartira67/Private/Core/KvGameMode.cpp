@@ -94,7 +94,7 @@ void AKvGameMode::EnsurePlayableWorld()
 
 	// 3) Стартовая точка. Важно: PlayerStart нужен ДО первого спавна пешки,
 	//    иначе движок родит её в (0,0,0) — в пустоте под полом.
-	StartLocation = FVector(415.f, 1110.f, 95.f);
+	StartLocation = FVector(360.f, 1005.f, 95.f);
 	StartRotation = FRotator(0.f, -90.f, 0.f);
 
 	// Project Settings → Game → «Квартира 67» может переопределить точку старта.
