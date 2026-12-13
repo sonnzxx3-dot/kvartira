@@ -27,6 +27,10 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
+	/** Ленивая загрузка IMC/IA: работает и до BeginPlay, и без Content-ассетов. */
+	void EnsureInputActions();
+	void AddMappingContext();
+
 	/** Взгляд в глазок: камера переезжает к двери, управление замораживается. */
 	void EnterPeepholeView(const FVector& EyeLocation, const FRotator& EyeRotation, float FovOverride);
 	void ExitPeepholeView();
@@ -35,12 +39,17 @@ public:
 	void StartFinalFall();
 
 	bool IsFrozen() const { return bFrozen; }
+	/** Игрок сейчас смотрит в глазок: E должна выводить, а не «искать цель». */
+	bool IsInPeepholeView() const { return bInPeepholeView; }
 	void SetFrozen(bool bNewFrozen);
 
 	UCameraComponent* GetCamera() const { return Camera; }
 
-	/** Высота глаз над полом; совпадает с веб-срезом (1.65 м). */
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float EyeHeight = 1.65f;
+	/** Контроллер назначает себя сам при Possess: в BeginPlay GetController() ещё null. */
+	void SetKvController(AKvPlayerController* InController) { KvController = InController; }
+
+	/** Высота глаз над полом в САНТИМЕТРАХ (1.65 м). */
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float EyeHeight = 165.f;
 
 protected:
 	void Move(const struct FInputActionValue& Value);
@@ -66,10 +75,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputAction* IA_Pause = nullptr;
 	UPROPERTY(EditDefaultsOnly, Category = "Kvartira|Input") UInputAction* IA_Sprint = nullptr;
 
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float WalkSpeed = 1.6f;
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float SprintSpeed = 3.0f;
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float LookSensitivity = 0.55f;
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BobAmplitude = 0.008f;
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float WalkSpeed = 160.f;
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float SprintSpeed = 300.f;
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float LookSensitivity = 0.55f;   // множитель к дельте мыши в пикселях
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BobAmplitude = 0.9f;
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BobFrequency = 8.2f;
 
 private:
@@ -77,11 +86,14 @@ private:
 
 	float BobPhase = 0.f;
 	float BreathPhase = 0.f;
-	float BaseCameraZ = 1.65f;
+	float BreathOffsetZ = 0.f;
+	float BaseCameraZ = 77.f;
+	float FinalFallStart = 0.f;
 	bool bSprinting = false;
 	bool bFrozen = false;
 	bool bFinalFall = false;
+	bool bInPeepholeView = false;
 
 	FTransform PrePeepholeTransform;
-	float PrePeepholeFov = 90.f;
+	float PrePeepholeFov = 88.f;
 };

@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "Subsystems/GameInstanceSubsystem.h"
+#include "Subsystems/WorldSubsystem.h"
 #include "Core/KvTypes.h"
 #include "KvStorySubsystem.generated.h"
 
@@ -23,7 +23,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FKvTaskChanged, FName, Id, bool, bD
  * Веб-срез — прототип; здесь та же последовательность, но в терминах UE.
  */
 UCLASS()
-class KVARTIRA67_API UKvStorySubsystem : public UGameInstanceSubsystem
+class KVARTIRA67_API UKvStorySubsystem : public UWorldSubsystem
 {
 	GENERATED_BODY()
 
@@ -59,6 +59,7 @@ public:
 	UFUNCTION(BlueprintCallable) void AddTask(FName Id, const FText& Text);
 	UFUNCTION(BlueprintCallable) void CompleteTask(FName Id);
 	const TArray<FKvTask>& GetTasks() const { return Tasks; }
+	UFUNCTION(BlueprintPure) bool HasTask(FName Id) const;
 
 	/** Часы: минуты от полуночи (0..~1500). 23:47 = 1427. */
 	UFUNCTION(BlueprintCallable) void SetClock(int32 Minutes, bool bJitter = false);
@@ -101,12 +102,12 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") bool bRitualDone = false;
 
 	/** Ссылка на монстра в квартире — ставится его собственным BeginPlay. */
-	UPROPERTY(BlueprintReadWrite, Category = "Kvartira|Story") TWeakObjectPtr<AKvCreature> Creature;
+	UPROPERTY() TWeakObjectPtr<AKvCreature> Creature;
 
-	UPROPERTY(BlueprintReadWrite, Category = "Kvartira|Story") TWeakObjectPtr<AKvAtmosphere> Atmosphere;
+	UPROPERTY() TWeakObjectPtr<AKvAtmosphere> Atmosphere;
 
 	/** Ссылка на HUD/игрока, чтобы не искать каждый кадр. */
-	UPROPERTY(BlueprintReadWrite, Category = "Kvartira|Story") TWeakObjectPtr<AKvCharacter> PlayerCharacter;
+	UPROPERTY() TWeakObjectPtr<AKvCharacter> PlayerCharacter;
 
 	/** Текущая подсказка HUD (E). */
 	UPROPERTY(BlueprintReadOnly, Category = "Kvartira|Story") FText HudPrompt;
@@ -152,7 +153,7 @@ private:
 	float RitualGazeTime = 0.f;
 	float NoteCooldown = 0.f;
 
-	FTimerHandle KnockTimerA, KnockTimerB, ClockJitterTimer, FinalTimer;
+	FTimerHandle KnockTimerA, KnockTimerB, ClockJitterTimer, FinalTimer, WakeTimer;
 
 	// одноразовые зоны
 	bool bHallEntered = false;

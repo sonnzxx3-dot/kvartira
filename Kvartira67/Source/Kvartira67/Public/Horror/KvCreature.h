@@ -34,7 +34,7 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") float IdleSwayAmplitude = 0.9f;
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") float IdleSwaySpeed = 0.35f;
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") float PeepholeLeaningDistance = 0.35f;
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") float PeepholeLeaningDistance = 35.f;
 
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Creature") UAnimMontage* LeanMontage = nullptr;
 

@@ -25,10 +25,12 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void Interact_Implementation(AKvCharacter* Who) override;
 	virtual FText GetPromptText_Implementation() const override;
+	virtual FVector GetInteractLocation_Implementation() const override;
 
 	UFUNCTION(BlueprintCallable) void LookIn(AKvCharacter* Who);
 	UFUNCTION(BlueprintCallable) bool IsLooking() const { return bLooking; }
 	UFUNCTION(BlueprintCallable) void PullBack();
+	UFUNCTION(BlueprintPure) float GetPeepholeFov() const;
 
 	/** Точка глаза снаружи двери, где появляется фигура. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Peephole")

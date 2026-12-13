@@ -152,6 +152,9 @@ void UKvHorrorSubsystem::UpdateMix()
 {
 	if (bMuted) return;
 
+	// Нет ни одного аудиоассета (срез без Content/Audio) — микшер не нужен вовсе.
+	if (!HeartbeatLoop && !BreathLoop && !HeartComp && !BreathComp) return;
+
 	// сердцебиение стартует само, как только страх поднимается выше порога
 	if (!HeartComp && HeartbeatLoop && Fear > 0.08f && GetWorld())
 	{

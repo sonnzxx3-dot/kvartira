@@ -1,4 +1,4 @@
-#include "World/KvFlickerLight.h"
+﻿#include "World/KvFlickerLight.h"
 #include "Components/PointLightComponent.h"
 
 AKvFlickerLight::AKvFlickerLight()
@@ -11,6 +11,9 @@ AKvFlickerLight::AKvFlickerLight()
 	Light->SetIntensity(BaseIntensity);
 	Light->SetAttenuationRadius(650.f);
 	Light->SetCastShadows(true);
+	// Мягкие тени: источник конечного размера даёт полутень вместо ножа.
+	Light->SetSourceRadius(5.0f);
+	Light->SetSoftSourceRadius(10.0f);
 	Light->bUseTemperature = true;
 	Light->Temperature = 2700.f;
 }
@@ -41,4 +44,21 @@ void AKvFlickerLight::Tick(float DeltaSeconds)
 	}
 
 	Light->SetIntensity(BaseIntensity * FMath::Max(K, 0.02f));
+}
+
+void AKvFlickerLight::Blackout()
+{
+	if (SavedIntensity > 0.f) return;
+	SavedIntensity = BaseIntensity;
+	SavedFlicker = FlickerAmount;
+	BaseIntensity *= 0.04f;
+	FlickerAmount = 0.9f;
+}
+
+void AKvFlickerLight::RestoreBrightness()
+{
+	if (SavedIntensity <= 0.f) return;
+	BaseIntensity = SavedIntensity;
+	FlickerAmount = SavedFlicker;
+	SavedIntensity = 0.f;
 }

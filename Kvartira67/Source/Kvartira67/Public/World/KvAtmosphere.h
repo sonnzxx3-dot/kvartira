@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
@@ -7,7 +7,6 @@
 class UExponentialHeightFogComponent;
 class UPostProcessComponent;
 class UDirectionalLightComponent;
-class USkyLightComponent;
 class AKvFlickerLight;
 
 /**
@@ -32,13 +31,13 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Air") UExponentialHeightFogComponent* Fog = nullptr;
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Air") UPostProcessComponent* PostProcess = nullptr;
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Light") UDirectionalLightComponent* Moon = nullptr;
-	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Light") USkyLightComponent* Sky = nullptr;
+	/** Слабый заполняющий свет без теней: чтобы тёмные комнаты читались. */
+	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Light") UDirectionalLightComponent* Fill = nullptr;
 
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Air") float BaseFogDensity = 0.015f;
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Air") float DreadFogDensity = 0.045f;
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Air") float BaseFogDensity = 0.012f;
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Air") float DreadFogDensity = 0.040f;
 
 protected:
 	float Dread = 0.f;
 	float TargetDread = 0.f;
-	float SinceStart = 0.f;
 };

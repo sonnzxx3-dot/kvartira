@@ -7,9 +7,12 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "InputCoreTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Core/KvPlayerController.h"
 
 AKvHud::AKvHud()
 {
@@ -67,6 +70,35 @@ void AKvHud::DrawHUD()
 
 	if (!Canvas) return;
 
+	// GEngine в конструкторе CDO может быть ещё null — тогда шрифты не разрешились,
+	// и весь HUD молча не рисовался. Берём их здесь.
+	if (!FontBig || !FontSmall)
+	{
+		if (GEngine)
+		{
+			if (!FontBig)   FontBig   = GEngine->GetLargeFont() ? GEngine->GetLargeFont() : GEngine->GetMediumFont();
+			if (!FontSmall) FontSmall = GEngine->GetMediumFont() ? GEngine->GetMediumFont() : GEngine->GetSmallFont();
+		}
+		if (!FontSmall) FontSmall = GEngine ? GEngine->GetTinyFont() : nullptr;
+		if (!FontBig) FontBig = FontSmall;
+	}
+
+	// финальная карточка — единственный экран, где слушаем клавиши
+	if (bEndingShown)
+	{
+		if (APlayerController* PC = PlayerOwner)
+		{
+			if (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar))
+			{
+				if (AKvPlayerController* KPC = Cast<AKvPlayerController>(PC)) KPC->StartOver();
+			}
+			else if (PC->WasInputKeyJustPressed(EKeys::Escape))
+			{
+				UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
+			}
+		}
+	}
+
 	if (!Story)
 	{
 		if (UWorld* W = GetWorld()) Story = W->GetSubsystem<UKvStorySubsystem>();
@@ -76,6 +108,11 @@ void AKvHud::DrawHUD()
 	if (SubtitleTime > 0.f) { SubtitleTime -= DT; if (SubtitleTime <= 0.f) SubtitleText = FText::GetEmpty(); }
 	if (ToastTime > 0.f) { ToastTime -= DT; if (ToastTime <= 0.f) ToastText = FText::GetEmpty(); }
 	if (ChapterTime > 0.f) { ChapterTime -= DT; if (ChapterTime <= 0.f) ChapterTitle = FText::GetEmpty(); }
+
+	if (Story)
+	{
+		bJournalVisible = Story->IsJournalOpen();
+	}
 
 	// глазок: подтягиваем состояние, чтобы маска закрывалась плавно
 	{

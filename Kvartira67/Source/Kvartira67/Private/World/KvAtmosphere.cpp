@@ -1,19 +1,21 @@
-#include "World/KvAtmosphere.h"
+﻿#include "World/KvAtmosphere.h"
 #include "Kvartira67.h"
 
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/DirectionalLightComponent.h"
-#include "Components/SkyLightComponent.h"
 #include "Engine/Scene.h"
 
 AKvAtmosphere::AKvAtmosphere()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
+	// --- туман: работает как «воздух», а не как молоко. Начинается прозрачным и
+	//     густеет к полуночи; в объёмном режиме даёт видимые конусы от ламп.
 	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog"));
 	SetRootComponent(Fog);
-	Fog->SetFogDensity(0.015f);
+	Fog->SetMobility(EComponentMobility::Movable);
+	Fog->SetFogDensity(BaseFogDensity);
 	Fog->SetFogHeightFalloff(0.12f);
 	Fog->SetFogInscatteringColor(FLinearColor(0.055f, 0.05f, 0.042f));
 	Fog->SetVolumetricFog(true);
@@ -24,21 +26,27 @@ AKvAtmosphere::AKvAtmosphere()
 	PostProcess->SetupAttachment(Fog);
 	PostProcess->bUnbound = true;
 
-	// лунный свет: холодный, слабый, чтобы окна светились, но не заливали комнаты
+	// --- лунный свет: он должен не «освещать», а очерчивать. Отбрасывает тени,
+	//     поэтому окна и дверные проёмы читаются как источники.
 	Moon = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Moon"));
 	Moon->SetupAttachment(Fog);
 	Moon->SetMobility(EComponentMobility::Movable);
-	Moon->SetRelativeRotation(FRotator(-28.f, 195.f, 0.f));
-	Moon->SetIntensity(0.12f);
-	Moon->SetLightColor(FLinearColor(0.55f, 0.66f, 0.82f));
-	Moon->SetCastShadows(false);
+	Moon->SetRelativeRotation(FRotator(-32.f, 200.f, 0.f));
+	Moon->SetIntensity(0.9f);
+	Moon->SetLightColor(FLinearColor(0.52f, 0.64f, 0.86f));
+	Moon->SetCastShadows(true);
 	Moon->bUseTemperature = false;
 
-	Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
-	Sky->SetupAttachment(Fog);
-	Sky->SetMobility(EComponentMobility::Movable);
-	Sky->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));
-	Sky->bLowerHemisphereIsBlack = true;
+	// --- заполняющий свет: без него в комнатах, куда не достаёт лампа, чёрный
+	//     провал — и игрок не понимает, где стены. Тени не отбрасывает, поэтому дешёвый.
+	Fill = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Fill"));
+	Fill->SetupAttachment(Fog);
+	Fill->SetMobility(EComponentMobility::Movable);
+	Fill->SetRelativeRotation(FRotator(-18.f, 20.f, 0.f));
+	Fill->SetIntensity(0.35f);
+	Fill->SetLightColor(FLinearColor(0.36f, 0.40f, 0.52f));
+	Fill->SetCastShadows(false);
+	Fill->bUseTemperature = false;
 }
 
 void AKvAtmosphere::BeginPlay()
@@ -47,10 +55,18 @@ void AKvAtmosphere::BeginPlay()
 
 	// Пост-процесс из кода: без LUT и ассетов, но с характером.
 	FPostProcessSettings& S = PostProcess->Settings;
+
+	// Экспозиция: штатная гистограммная адаптация движка (её диапазон EV100 хорошо
+	// проверен на тёмных сценах) плюс небольшой отрицательный bias — квартира должна
+	// читаться тёмной, но не проваливаться в чёрное.
 	S.bOverride_AutoExposureMethod = true;
-	S.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+	S.AutoExposureMethod = EAutoExposureMethod::AEM_Histogram;
+	S.bOverride_AutoExposureSpeedUp = true;
+	S.AutoExposureSpeedUp = 1.2f;
+	S.bOverride_AutoExposureSpeedDown = true;
+	S.AutoExposureSpeedDown = 1.2f;
 	S.bOverride_AutoExposureBias = true;
-	S.AutoExposureBias = 10.6f;
+	S.AutoExposureBias = -0.6f;
 
 	S.bOverride_BloomIntensity = true;
 	S.BloomIntensity = 0.55f;
@@ -70,9 +86,13 @@ void AKvAtmosphere::BeginPlay()
 	S.bOverride_WhiteTemp = true;
 	S.WhiteTemp = 5800.f;
 
-	// глаза привыкли к темноте: базовая экспозиция низкая
+	// тёплый сдвиг: старый паркет, обои, лампы накаливания
 	S.bOverride_ColorGain = true;
 	S.ColorGain = FVector4(1.05f, 1.0f, 0.93f, 1.f);
+
+	// туман подтягиваем к стартовым значениям (конструктор мог выполниться до
+	// применения UPROPERTY из Blueprint-наследника)
+	Fog->SetFogDensity(BaseFogDensity);
 }
 
 void AKvAtmosphere::SetDread(float Amount)
@@ -89,15 +109,20 @@ void AKvAtmosphere::Tick(float DeltaSeconds)
 	Fog->SetFogDensity(FMath::Lerp(BaseFogDensity, DreadFogDensity, Dread));
 	Fog->SetFogInscatteringColor(FMath::Lerp(FLinearColor(0.055f, 0.05f, 0.042f), FLinearColor(0.03f, 0.028f, 0.026f), Dread));
 
-	// лампа на площадке садится к полуночи; лунный свет, наоборот, становится резче
+	// ближе к полуночи воздух гуще, виньетка и зерно злее, луна резче
 	if (PostProcess)
 	{
 		FPostProcessSettings& S = PostProcess->Settings;
-		S.VignetteIntensity = FMath::Lerp(0.5f, 0.78f, Dread);
+		S.VignetteIntensity = FMath::Lerp(0.50f, 0.78f, Dread);
 		S.FilmGrainIntensity = FMath::Lerp(0.13f, 0.26f, Dread);
 	}
 	if (Moon)
 	{
-		Moon->SetIntensity(FMath::Lerp(0.12f, 0.22f, Dread));
+		Moon->SetIntensity(FMath::Lerp(0.9f, 1.6f, Dread));
+	}
+	if (Fill)
+	{
+		// заполняющий свет садится вместе со страхом: мир буквально темнеет
+		Fill->SetIntensity(FMath::Lerp(0.35f, 0.14f, Dread));
 	}
 }

@@ -53,7 +53,6 @@ void UKvStorySubsystem::ResetStory()
 	ClockMinutes = 23 * 60 + 47;
 	bClockJitter = false;
 	bJournalOpen = false;
-	bStoryStarted = false;
 	bPeepholeOpen = false;
 	bPeepholeArrived = false;
 	bHallFigure = false;
@@ -69,6 +68,8 @@ void UKvStorySubsystem::ResetStory()
 	bNoteRead = bLightsOff = bBedroomDoorClosed = bRitualDone = false;
 	MirrorLookAccum = 0.f;
 	Fear = 0.f;
+	bStoryStarted = false;
+	HudPrompt = FText::GetEmpty();
 }
 
 void UKvStorySubsystem::StartStory()
@@ -97,11 +98,11 @@ void UKvStorySubsystem::StartStory()
 		HS->SetFear(0.12f);
 	}
 
-	// вступление: герой лежит, потом садится
+	// вступление: герой «приходит в себя» на кровати
 	if (UWorld* W = GetWorld())
 	{
-		FTimerHandle H;
-		W->GetTimerManager().SetTimer(H, [this]()
+		W->GetTimerManager().ClearTimer(WakeTimer);
+		W->GetTimerManager().SetTimer(WakeTimer, [this]()
 		{
 			bWokeUp = true;
 			CompleteTask(TEXT("wake"));
@@ -174,6 +175,27 @@ void UKvStorySubsystem::TickZoneTriggers(float DeltaSeconds, const FVector& Play
 	}
 
 	// У глазка: фигура «приходит» через 4.2 секунды и подходит ближе
+	if (!bLightsOff && !bRitualDone && IsLookingAtBedroomMirror(EyeLocation, EyeForward))
+	{
+		MirrorLookAccum += DeltaSeconds;
+		if (MirrorLookAccum > 2.5f)
+		{
+			MirrorLookAccum = 0.f;
+			if (bNoteRead)
+			{
+				ShowSubtitle(FText::FromString(TEXT("Зеркало ждёт темноты. Найди выключатель.")), 3.6f);
+			}
+			else
+			{
+				ShowSubtitle(FText::FromString(TEXT("В отражении — записка. Прочитай её.")), 3.6f);
+			}
+		}
+	}
+	else
+	{
+		MirrorLookAccum = FMath::Max(0.f, MirrorLookAccum - DeltaSeconds);
+	}
+
 	if (bPeepholeOpen && bKnocked && !bPeepholeArrived && GetWorld()->GetTimeSeconds() > PeepholeOpenTime + 4.2f)
 	{
 		bPeepholeArrived = true;
@@ -197,6 +219,8 @@ void UKvStorySubsystem::TickZoneTriggers(float DeltaSeconds, const FVector& Play
 
 void UKvStorySubsystem::TickRitual(float DeltaSeconds, const FVector& EyeLocation, const FVector& EyeForward)
 {
+	// Ритуал — свет погас + взгляд в зеркало. Записка лишь подсказывает, но не
+	// является жёстким условием: иначе игрок, не найдя её, застревает навсегда.
 	if (!bLightsOff || bRitualDone) return;
 
 	if (IsLookingAtBedroomMirror(EyeLocation, EyeForward))
@@ -212,7 +236,7 @@ void UKvStorySubsystem::TickRitual(float DeltaSeconds, const FVector& EyeLocatio
 bool UKvStorySubsystem::IsLookingAtBedroomMirror(const FVector& EyeLocation, const FVector& EyeForward) const
 {
 	// Совпадает с веб-срезом: 3.4 м, не уже конуса ~0.93
-	const FVector Mirror(6.11f * 100.f, 11.5f * 100.f, 1.55f * 100.f); // м -> см
+	const FVector Mirror(6.09f * 100.f, 11.90f * 100.f, 1.55f * 100.f); // м -> см
 	const FVector To = Mirror - EyeLocation;
 	if (To.Size() > 340.f) return false;
 	return FVector::DotProduct(To.GetSafeNormal(), EyeForward) > 0.93f;
@@ -298,21 +322,40 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 		{
 			bNoteRead = true;
 			ShowSubtitle(KvText::NoteLine, 6.0f);
-			AddTask(TEXT("lights"), FText::FromString(TEXT("Погасить свет, закрыть дверь и смотреть в зеркало")));
+			AddTask(TEXT("lights"), FText::FromString(TEXT("Выключатель — в коридоре, у входной двери")));
+			AddTask(TEXT("mirror2"), FText::FromString(TEXT("Закрыть дверь спальни и смотреть в зеркало")));
 		}
 		return;
 	}
 
 	if (StoryTag == TEXT("mirror_bed"))
 	{
+		CompleteTask(TEXT("mirror"));
+
 		if (!bNoteRead)
 		{
-			ShowSubtitle(KvText::MirrorLine, 4.8f);
-			CompleteTask(TEXT("mirror"));
+			// Первый раз зеркало показывает записку: читаем здесь же, одним действием.
+			// Два отдельных пропа в одной точке — это лотерея для прицела.
+			bNoteRead = true;
+			ShowSubtitle(KvText::NoteLine, 5.4f);
+			AddTask(TEXT("lights"), FText::FromString(TEXT("Выключатель — в коридоре, у входной двери")));
+			AddTask(TEXT("mirror2"), FText::FromString(TEXT("Закрыть дверь спальни и смотреть в зеркало")));
+			ShowToast(FText::FromString(TEXT("Записка прочитана")));
+
+			// вторая реплика — после первой, иначе она мгновенно перетрёт её
+			FTimerHandle H;
+			GetWorld()->GetTimerManager().SetTimer(H, [this]()
+			{
+				ShowSubtitle(KvText::MirrorLine, 4.4f);
+			}, 5.6f, false);
+		}
+		else if (!bLightsOff)
+		{
+			ShowSubtitle(FText::FromString(TEXT("Зеркало ждёт темноты. Выключатель — в коридоре.")), 4.0f);
 		}
 		else
 		{
-			ShowSubtitle(FText::FromString(TEXT("Зеркало ждёт. Сначала — свет.")), 3.6f);
+			ShowSubtitle(FText::FromString(TEXT("Смотри в зеркало. Не отводи взгляд.")), 3.6f);
 		}
 		return;
 	}
@@ -341,6 +384,7 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 			}
 		}
 		bBedroomDoorClosed = bClosed;
+		if (bClosed) CompleteTask(TEXT("mirror2"));
 		ShowSubtitle(bClosed
 			? FText::FromString(TEXT("Дверь закрыта. В квартире стало тише."))
 			: FText::FromString(TEXT("Дверь снова открыта.")), 3.4f);
@@ -372,6 +416,7 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 	if (StoryTag == TEXT("switch"))
 	{
 		if (bLightsOff) DoLightsOn(); else DoLightsOff();
+		CompleteTask(TEXT("lights"));
 		return;
 	}
 }
@@ -421,7 +466,7 @@ void UKvStorySubsystem::DoKnock()
 FTransform UKvStorySubsystem::StairwellSpawn() const
 {
 	// точка на площадке перед входной дверью (та же, что в глазке)
-	return FTransform(FRotator(0.f, 180.f, 0.f), FVector(102.f, 1520.f, 0.f));
+	return FTransform(FRotator(0.f, 180.f, 0.f), FVector(100.f, 1560.f, 0.f));
 }
 
 void UKvStorySubsystem::OpenPeephole()
@@ -461,9 +506,18 @@ void UKvStorySubsystem::SpawnNoteOnMirror()
 	if (bNoteRead) return;
 
 	ShowToast(FText::FromString(TEXT("На зеркале — записка")));
-	AddTask(TEXT("note"), FText::FromString(TEXT("Прочитать записку на зеркале")));
+	AddTask(TEXT("mirror"), FText::FromString(TEXT("Подойти к зеркалу в спальне")));
 
 	if (Creature.IsValid()) Creature->Vanish();
+}
+
+bool UKvStorySubsystem::HasTask(FName Id) const
+{
+	for (const FKvTask& T : Tasks)
+	{
+		if (T.Id == Id) return true;
+	}
+	return false;
 }
 
 void UKvStorySubsystem::AddTask(FName Id, const FText& Text)
@@ -602,10 +656,13 @@ void UKvStorySubsystem::DoLightsOff()
 			const float Temp = It->Light ? It->Light->Temperature : 2700.f;
 			if (Temp < 6000.f)
 			{
-				It->BaseIntensity *= 0.04f;
-				It->SetFlickerAmount(0.9f);
+				It->Blackout();
 			}
 		}
+	}
+	if (!HasTask(TEXT("lights")))
+	{
+		AddTask(TEXT("lights"), FText::FromString(TEXT("Смотреть в зеркало в темноте")));
 	}
 	CompleteTask(TEXT("lights"));
 	ShowToast(FText::FromString(TEXT("Свет погас")));
@@ -639,8 +696,7 @@ void UKvStorySubsystem::DoLightsOn()
 			const float Temp = It->Light ? It->Light->Temperature : 2700.f;
 			if (Temp < 6000.f)
 			{
-				It->BaseIntensity = FMath::Max(It->BaseIntensity / 0.04f, 20.f);
-				It->SetFlickerAmount(0.22f);
+				It->RestoreBrightness();
 			}
 		}
 	}
@@ -683,6 +739,7 @@ void UKvStorySubsystem::TriggerRitual()
 
 void UKvStorySubsystem::ChooseEndingAndFinish()
 {
+	SetCurrentChapter(EKvChapter::Finale);
 	const bool bClosedDoor = bBedroomDoorClosed;
 	const float FearValue = Fear;
 
