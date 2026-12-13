@@ -5,6 +5,9 @@
 #include "Core/KvCharacter.h"
 
 #include "Engine/Canvas.h"
+// FPlatformTime::Seconds() для реального времени на паузе. CoreMinimal.h
+// его тянет не во всех версиях движка, поэтому включён явно.
+#include "HAL/PlatformTime.h"
 // FCanvasTextItem и EFontDrawStyle объявлены именно здесь; Engine/Canvas.h
 // подтягивает их не во всех конфигурациях, и курсив без этого include
 // не собрался бы.
@@ -218,6 +221,12 @@ void AKvHud::DrawHUD()
 		return;
 	}
 
+	// Сброс паузы: вне паузы DrawPause не вызывается вообще, и без этого
+	// PauseAlpha остался бы в единице. Следующий Esc показал бы меню
+	// уже полностью проявленным — переход пропал бы со второго раза.
+	PauseAlpha = 0.f;
+	LastPauseRealTime = 0.0;
+
 	DrawPeepholeMask();
 
 	if (PeepholeAmount < 0.9f)
@@ -244,8 +253,23 @@ void AKvHud::DrawPause()
 {
 	if (!Canvas) return;
 
+	// Реальное время, а не игровое: мир на паузе, GetDeltaSeconds() == 0,
+	// и любая анимация по нему замерла бы ровно в первом кадре.
+	// Метка вместо FApp::GetDeltaTime() — чтобы не тянуть Engine/Public
+	// ради одной величины, и чтобы работало при любом FPS одинаково.
+	const double NowReal = FPlatformTime::Seconds();
+	const float RealDT = LastPauseRealTime > 0.0
+		? FMath::Clamp(static_cast<float>(NowReal - LastPauseRealTime), 0.f, 0.1f)
+		: 0.016f;
+	LastPauseRealTime = NowReal;
+
+	// 0.12 с на вход. Мгновенное включение читалось как «кадр дёрнулся»,
+	// а не как «игра встала на паузу».
+	PauseAlpha = FMath::FInterpTo(PauseAlpha, 1.f, RealDT, 16.f);
+	const float PA = FMath::Clamp(PauseAlpha, 0.f, 1.f);
+
 	// Затемнение поверх замороженного кадра
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f * PA), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
 
 	const float CX = Canvas->ClipX * 0.5f;
 	const float CY = Canvas->ClipY * 0.5f;
@@ -256,7 +280,7 @@ void AKvHud::DrawPause()
 	const float BlockH = 240.f;
 	const float Top = FMath::Max(24.f, CY - BlockH * 0.5f);
 
-	DrawCentered(TEXT("ПАУЗА"), Top, FLinearColor(0.94f, 0.90f, 0.80f, 1.f), FontBig, 1.8f);
+	DrawCentered(TEXT("ПАУЗА"), Top, FLinearColor(0.94f, 0.90f, 0.80f, PA), FontBig, 1.8f);
 
 	// Управление: игрок не всегда помнит, что нажимал
 	static const TCHAR* Lines[] = {
@@ -270,7 +294,7 @@ void AKvHud::DrawPause()
 	float Y = Top + 80.f;
 	for (const TCHAR* L : Lines)
 	{
-		DrawCentered(L, Y, FLinearColor(0.80f, 0.76f, 0.68f, 0.95f), FontSmall, 1.f);
+		DrawCentered(L, Y, FLinearColor(0.80f, 0.76f, 0.68f, 0.95f * PA), FontSmall, 1.f);
 		Y += 28.f;
 	}
 }
