@@ -398,8 +398,15 @@ void AKvPlayerController::StartOver()
 			break;
 		}
 	}
-	PlacePawnAtStart(StartLoc, StartRot);
-
+	// ПОРЯДОК ВАЖЕН, И ИМЕННО ТАКОЙ: сначала выводим героя из падения,
+	// потом ставим на старт.
+	//
+	// EndFinalFall возвращает взгляд, который был ДО падения. Если
+	// звать его после PlacePawnAtStart, он перетирает стартовый поворот:
+	// игрок, у зеркала смотревший под углом, после «Пройти снова»
+	// просыпался в постели с этим же углом вместо StartRot. Наш дефолт
+	// из DefaultGame.ini — ноль, и любой другой угол уводит героя
+	// глядеть в стену спальни.
 	if (AKvCharacter* Chr = GetKvCharacter())
 	{
 		// Обязательно ДО SetFrozen: EndFinalFall сам возвращает камеру из
@@ -408,6 +415,8 @@ void AKvPlayerController::StartOver()
 		Chr->SetFrozen(false);
 		if (Chr->GetCamera()) Chr->GetCamera()->bUsePawnControlRotation = true;
 	}
+
+	PlacePawnAtStart(StartLoc, StartRot);
 	if (AKvHud* H = GetKvHud())
 	{
 		H->ShowChapterCard(FText::FromString(TEXT("До полуночи")), 6.f);

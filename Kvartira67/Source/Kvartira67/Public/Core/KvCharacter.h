@@ -156,6 +156,8 @@ private:
 	bool bSprinting = false;
 	bool bFrozen = false;
 	bool bFinalFall = false;
+	/** Взгляд до падения. EndFinalFall возвращает ровно его. */
+	float FallRestoreYaw = 0.f;
 	bool bInPeepholeView = false;
 
 	FTransform PrePeepholeTransform;
