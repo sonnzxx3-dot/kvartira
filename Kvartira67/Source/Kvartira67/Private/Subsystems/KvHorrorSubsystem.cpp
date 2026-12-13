@@ -3,9 +3,151 @@
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundWave.h"
+#include "Engine/World.h"
+#include "Math/RandomStream.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+
+
+// ============================================================================
+//  ПРОЦЕДУРНЫЙ ЗВУК
+//  Проект обязан звучать без единого ассета в Content/Audio. Раньше все
+//  кью были nullptr, и каждая функция выходила первой строкой:
+//    if (!KnockCue) return;
+//  То есть в игре стояла полная тишина — ни стука, ни шагов, ни тиканья.
+//  Теперь звук синтезируется в PCM-буфер и играется как USoundWave.
+// ============================================================================
+USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
+{
+	if (const TObjectPtr<USoundBase>* Found = ProceduralCache.Find(Kind))
+	{
+		return Found->Get();
+	}
+
+	// Частота дискретизации и длительность зависят от типа звука.
+	int32 SampleRate = 44100;
+	float Duration = 0.25f;
+	switch (Kind)
+	{
+	case 0: Duration = 0.28f; break;  // стук
+	case 1: Duration = 0.55f; break;  // скрип
+	case 2: Duration = 0.14f; break;  // шаг
+	case 3: Duration = 1.60f; break;  // стингер
+	case 4: Duration = 0.09f; break;  // тиканье
+	default: break;
+	}
+
+	const int32 NumSamples = FMath::Max(1, FMath::RoundToInt(SampleRate * Duration));
+	TArray<int16> PCM;
+	PCM.SetNumUninitialized(NumSamples);
+
+	FRandomStream Rnd(Kind * 7919 + 13);
+
+	for (int32 i = 0; i < NumSamples; ++i)
+	{
+		const float T = static_cast<float>(i) / SampleRate;
+		const float U = static_cast<float>(i) / NumSamples;   // 0..1 по времени
+		float Sample = 0.f;
+
+		switch (Kind)
+		{
+		case 0: // стук: короткий низкий удар с быстрым затуханием
+			{
+				const float Env = FMath::Exp(-T * 26.f);
+				const float Tone = FMath::Sin(2.f * PI * 92.f * T);
+				const float Body = FMath::Sin(2.f * PI * 168.f * T) * 0.45f;
+				Sample = (Tone + Body) * Env;
+			}
+			break;
+
+		case 1: // скрип двери: узкий резонанс с дрожанием частоты
+			{
+				const float Env = FMath::Sin(PI * U);          // плавный вход/выход
+				const float Wobble = FMath::Sin(2.f * PI * 5.5f * T) * 26.f;
+				const float Freq = 620.f + Wobble;
+				Sample = FMath::Sin(2.f * PI * Freq * T) * 0.5f * Env;
+				Sample += FMath::Sin(2.f * PI * Freq * 2.02f * T) * 0.18f * Env;
+			}
+			break;
+
+		case 2: // шаг: шумовой всплеск, обрезанный по низам
+			{
+				const float Env = FMath::Exp(-T * 55.f);
+				const float Noise = Rnd.FRandRange(-1.f, 1.f);
+				const float Thump = FMath::Sin(2.f * PI * 74.f * T);
+				Sample = (Noise * 0.55f + Thump * 0.65f) * Env;
+			}
+			break;
+
+		case 3: // стингер: нарастающий диссонанс, две расстроенные волны
+			{
+				const float Env = FMath::SmoothStep(0.f, 0.35f, U) * (1.f - FMath::SmoothStep(0.55f, 1.f, U));
+				const float F1 = 196.f * (1.f + U * 1.6f);
+				const float F2 = 207.f * (1.f + U * 1.6f);   // расстройка = тревога
+				Sample = (FMath::Sin(2.f * PI * F1 * T) + FMath::Sin(2.f * PI * F2 * T)) * 0.42f * Env;
+				Sample += Rnd.FRandRange(-1.f, 1.f) * 0.10f * Env;
+			}
+			break;
+
+		case 4: // тиканье: щелчок высокого фильтра
+			{
+				const float Env = FMath::Exp(-T * 130.f);
+				Sample = (FMath::Sin(2.f * PI * 2100.f * T) * 0.6f
+						+ Rnd.FRandRange(-1.f, 1.f) * 0.4f) * Env;
+			}
+			break;
+		}
+
+		PCM[i] = static_cast<int16>(FMath::Clamp(Sample, -1.f, 1.f) * 32760.f);
+	}
+
+	// USoundWave держит сырой PCM и играется без импорта ассета.
+	USoundWave* Wave = NewObject<USoundWave>(this);
+	if (!Wave) return nullptr;
+
+	Wave->SetSampleRate(SampleRate);
+	Wave->NumChannels = 1;
+	Wave->Duration = Duration;
+	Wave->SoundGroup = SOUNDGROUP_Default;
+	Wave->bLooping = false;
+
+	// Копируем буфер в RawPCMData: движок сам создаст сэмпл при первом проигрывании.
+	Wave->RawPCMDataSize = PCM.Num() * sizeof(int16);
+	Wave->RawPCMData = static_cast<uint8*>(FMemory::Malloc(Wave->RawPCMDataSize));
+	FMemory::Memcpy(Wave->RawPCMData, PCM.GetData(), Wave->RawPCMDataSize);
+
+	ProceduralCache.Add(Kind, Wave);
+	return Wave;
+}
+
+USoundBase* UKvHorrorSubsystem::GetKnockSound()
+{
+	return KnockCue ? KnockCue : MakeProceduralSound(0);
+}
+
+USoundBase* UKvHorrorSubsystem::GetFootstepSound()
+{
+	if (FootstepParquet) return FootstepParquet;
+	if (FootstepStone)   return FootstepStone;
+	return MakeProceduralSound(2);
+}
+
+USoundBase* UKvHorrorSubsystem::GetStingerSound()
+{
+	return StingerCue ? StingerCue : MakeProceduralSound(3);
+}
+
+USoundBase* UKvHorrorSubsystem::GetClockSound()
+{
+	return ClockCue ? ClockCue : MakeProceduralSound(4);
+}
+
+USoundBase* UKvHorrorSubsystem::GetCreakSound()
+{
+	return DoorCreakCue ? DoorCreakCue : MakeProceduralSound(1);
+}
 
 void UKvHorrorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -56,7 +198,8 @@ void UKvHorrorSubsystem::SetFear(float NewFear)
 
 void UKvHorrorSubsystem::PlayKnock(const FVector& At, int32 Count, float Force)
 {
-	if (!KnockCue || !GetWorld()) return;
+	USoundBase* Cue = GetKnockSound();
+	if (!Cue || !GetWorld()) return;
 
 	// три удара с паузами — ритм из веб-среза
 	const float Gap = 0.34f;
@@ -67,7 +210,7 @@ void UKvHorrorSubsystem::PlayKnock(const FVector& At, int32 Count, float Force)
 		const float Volume = FMath::Clamp(0.55f + i * 0.1f, 0.f, 1.f) * Force;
 		GetWorld()->GetTimerManager().SetTimer(H, [this, At, Volume]()
 		{
-			UGameplayStatics::PlaySoundAtLocation(GetWorld(), KnockCue, At, Volume, FMath::FRandRange(0.97f, 1.03f));
+			UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, Volume, FMath::FRandRange(0.97f, 1.03f));
 			SetFear(FMath::Min(1.f, Fear + 0.12f));
 		}, Delay, false);
 	}
@@ -75,14 +218,16 @@ void UKvHorrorSubsystem::PlayKnock(const FVector& At, int32 Count, float Force)
 
 void UKvHorrorSubsystem::PlayDoorSwing(const FVector& At, bool bSlam)
 {
-	if (!DoorSwingCue || !GetWorld()) return;
-	UGameplayStatics::PlaySoundAtLocation(GetWorld(), DoorSwingCue, At, bSlam ? 0.8f : 0.45f, FMath::FRandRange(0.92f, 1.05f));
+	USoundBase* Cue = DoorSwingCue ? DoorSwingCue : GetCreakSound();
+	if (!Cue || !GetWorld()) return;
+	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, bSlam ? 0.8f : 0.45f, FMath::FRandRange(0.92f, 1.05f));
 }
 
 void UKvHorrorSubsystem::PlayDoorRattle(const FVector& At)
 {
-	if (!DoorRattleCue || !GetWorld()) return;
-	UGameplayStatics::PlaySoundAtLocation(GetWorld(), DoorRattleCue, At, 0.55f, FMath::FRandRange(0.95f, 1.05f));
+	USoundBase* Cue = DoorRattleCue ? DoorRattleCue : GetKnockSound();
+	if (!Cue || !GetWorld()) return;
+	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, 0.55f, FMath::FRandRange(0.95f, 1.05f));
 	SetFear(FMath::Min(1.f, Fear + 0.06f));
 }
 
@@ -92,14 +237,16 @@ void UKvHorrorSubsystem::PlayDoorCreakTick(const FVector& At, float DeltaSeconds
 	if (CreakBudget < 0.28f) return;
 	CreakBudget = 0.f;
 
-	if (!DoorCreakCue || !GetWorld()) return;
-	UGameplayStatics::PlaySoundAtLocation(GetWorld(), DoorCreakCue, At, 0.18f, FMath::FRandRange(0.9f, 1.1f));
+	USoundBase* Cue = GetCreakSound();
+	if (!Cue || !GetWorld()) return;
+	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, 0.18f, FMath::FRandRange(0.9f, 1.1f));
 }
 
 void UKvHorrorSubsystem::PlayStinger()
 {
-	if (!StingerCue || !GetWorld()) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), StingerCue, 0.9f, FMath::FRandRange(0.96f, 1.04f));
+	USoundBase* Stinger = GetStingerSound();
+	if (!Stinger || !GetWorld()) return;
+	UGameplayStatics::PlaySound2D(GetWorld(), Stinger, 0.9f, FMath::FRandRange(0.96f, 1.04f));
 	SetFear(1.f);
 
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
@@ -116,8 +263,9 @@ void UKvHorrorSubsystem::PlayWhisper(float Intensity)
 
 void UKvHorrorSubsystem::PlayClockTick()
 {
-	if (!ClockCue || !GetWorld()) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), ClockCue, 0.30f, FMath::FRandRange(0.99f, 1.01f));
+	USoundBase* Tick = GetClockSound();
+	if (!Tick || !GetWorld()) return;
+	UGameplayStatics::PlaySound2D(GetWorld(), Tick, 0.30f, FMath::FRandRange(0.99f, 1.01f));
 }
 
 void UKvHorrorSubsystem::PlayBreath()
