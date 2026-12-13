@@ -19,6 +19,7 @@ public:
 	AKvDoorActor();
 
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void Interact_Implementation(AKvCharacter* Who) override;
 	virtual FText GetPromptText_Implementation() const override;
 	/** Полотно — реальная цель луча: корень двери стоит на полу, а ручка — на 1.1 м. */
@@ -46,10 +47,7 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Kvartira|Door") UStaticMeshComponent* Leaf = nullptr;
 
 protected:
-	void TickDoor(float DeltaSeconds);
-
 	FRotator ClosedRotation;
 	FRotator TargetRotation;
 	bool bOpen = false;
-	FTimerHandle TickHandle;
 };

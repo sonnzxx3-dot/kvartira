@@ -19,10 +19,11 @@ AKvPlayerController::AKvPlayerController()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	bShowMouseCursor = false;
-	HUDClass = AKvHud::StaticClass();
+	// HUDClass — это член AGameModeBase, а не APlayerController.
+	// У контроллера HUD создаётся из GameMode, поэтому здесь его не задают.
 }
 
-AKvCharacter* AKvPlayerController::GetKvCharacter() const
+AKvCharacter* AKvPlayerController::GetKvCharacter()
 {
 	// GetPawn() и Cast каждый кадр — дорого; кэш обновляем при смене пешки.
 	if (!CachedCharacter.IsValid() || CachedCharacter->GetController() != this)
@@ -98,7 +99,8 @@ void AKvPlayerController::Tick(float DeltaSeconds)
 	{
 		int32 VX = 0, VY = 0;
 		float MX = 0.f, MY = 0.f;
-		if (GetViewportSize(VX, VY) && VX > 0 && GetMousePosition(MX, MY))
+		GetViewportSize(VX, VY);   // возвращает void, не bool
+		if (VX > 0 && VY > 0 && GetMousePosition(MX, MY))
 		{
 			const float DX = FMath::Abs(MX - VX * 0.5f);
 			const float DY = FMath::Abs(MY - VY * 0.5f);

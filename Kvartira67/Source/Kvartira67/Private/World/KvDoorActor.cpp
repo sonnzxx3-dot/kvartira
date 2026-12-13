@@ -5,11 +5,10 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Kismet/KismetMathLibrary.h"
-#include "TimerManager.h"
 
 AKvDoorActor::AKvDoorActor()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 
 	Hinge = CreateDefaultSubobject<USceneComponent>(TEXT("Hinge"));
 	Hinge->SetupAttachment(Root);
@@ -32,7 +31,6 @@ void AKvDoorActor::BeginPlay()
 	TargetRotation = bOpen ? ClosedRotation + FRotator(0.f, OpenAngle, 0.f) : ClosedRotation;
 	Hinge->SetRelativeRotation(TargetRotation);
 
-	GetWorld()->GetTimerManager().SetTimer(TickHandle, this, &AKvDoorActor::TickDoor, 1.f / 60.f, true);
 	PromptText = bOpen ? ClosePrompt : OpenPrompt;
 }
 
@@ -89,8 +87,10 @@ void AKvDoorActor::SetOpen(bool bNewOpen, bool bInstant)
 	}
 }
 
-void AKvDoorActor::TickDoor(float DeltaSeconds)
+void AKvDoorActor::Tick(float DeltaSeconds)
 {
+	Super::Tick(DeltaSeconds);
+
 	const FRotator Cur = Hinge->GetRelativeRotation();
 	if (Cur.Equals(TargetRotation, 0.15f)) return;
 
