@@ -158,15 +158,17 @@ void AKvCharacter::PausePressed()
 
 void AKvCharacter::SprintStarted()
 {
+	// MaxWalkSpeed здесь НЕ ставим. Оно интерполируется в Tick: при
+	// мгновенном 160 -> 300 герой «прыгает» вперёд на первом же кадре,
+	// и в медленном хорроре это читается как телепорт темпа. Плавный
+	// разгон за ~0.25 с даёт ощущение веса.
 	bSprinting = true;
-	GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
 	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>()) HS->ModifyHeartRate(0.12f);
 }
 
 void AKvCharacter::SprintStopped()
 {
 	bSprinting = false;
-	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
 }
 
 void AKvCharacter::SetFrozen(bool bNewFrozen)
@@ -376,6 +378,9 @@ void AKvCharacter::Tick(float DeltaSeconds)
 
 	UpdateCameraMotion(DeltaSeconds);
 	UpdateFootsteps(DeltaSeconds);
+	// Разгон шага — ПОСЛЕДНИМ, после всех return выше: во время падения
+	// и глазка герой не должен разгоняться вообще.
+	UpdateMoveSpeed(DeltaSeconds);
 }
 
 void AKvCharacter::UpdateFootsteps(float DeltaSeconds)
@@ -398,6 +403,17 @@ void AKvCharacter::UpdateFootsteps(float DeltaSeconds)
 	// даёт вдвое больший расход бюджета, то есть вдвое частый шаг.
 	const float Norm = FMath::Clamp(Speed / FMath::Max(WalkSpeed, 1.f), 0.f, 2.f);
 	HS->RegisterFootstep(Norm * DeltaSeconds);
+}
+
+void AKvCharacter::UpdateMoveSpeed(float DeltaSeconds)
+{
+	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		const float Target = bSprinting ? SprintSpeed : WalkSpeed;
+		// 8 в кадр: разгон ~0.25 с, торможение такое же. Резче — снова
+		// рывок, плавнее — герой «вязнет» и не слушается Shift.
+		Move->MaxWalkSpeed = FMath::FInterpTo(Move->MaxWalkSpeed, Target, DeltaSeconds, 8.f);
+	}
 }
 
 void AKvCharacter::UpdateCameraMotion(float DeltaSeconds)

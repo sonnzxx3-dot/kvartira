@@ -103,6 +103,9 @@ protected:
 	 */
 	void UpdateCameraMotion(float DeltaSeconds);
 
+	/** Плавный разгон/торможение шага: MaxWalkSpeed интерполируется в Tick. */
+	void UpdateMoveSpeed(float DeltaSeconds);
+
 	/**
 	 * Шаги. Считаются в Tick от реальной скорости, а не в MoveForward/
 	 * MoveRight: при диагонали вызывались оба, бюджет тратился вдвое
