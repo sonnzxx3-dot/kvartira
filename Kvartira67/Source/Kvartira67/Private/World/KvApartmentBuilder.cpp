@@ -70,7 +70,11 @@ UMaterialInterface* AKvApartmentBuilder::LoadMaterialByName(const TCHAR* Name, U
 		{
 			const FString Path = FString::Printf(TEXT("/Game/Materials/%s.%s"), Name, Name);
 			UMaterialInterface* Loaded = LoadObject<UMaterialInterface>(nullptr, *Path);
-			// Запоминаем и промах: иначе LoadObject пробовался бы на каждый куб.
+			// Ассеты из /Game/ надо держать в корне GC: статическая TMap
+			// для сборщика мусора не существует, и загруженный материал
+			// мог быть выгружен вместе с пакетом, оставив в кэше висячий
+			// указатель. Промах (nullptr) запоминаем как есть.
+			if (Loaded) Loaded->AddToRoot();
 			Cache.Add(Key, Loaded);
 			if (Loaded) return Loaded;
 		}
