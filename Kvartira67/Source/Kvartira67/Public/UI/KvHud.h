@@ -52,6 +52,13 @@ protected:
 	void DrawTaskDone();
 	void DrawChapter();
 
+	/**
+	 * Заголовок главы в титре. Раньше он был жёстко зашит словом
+	 * «ГЛАВА ПЕРВАЯ» и не менялся никогда, хотя сюжет проходит пять
+	 * глав: Пробуждение, Первый стук, Глазок, Зеркало, Финал.
+	 */
+	void SetChapterSubtitle(const FString& InChapterName);
+
 	void DrawCentered(const FString& Text, float Y, const FLinearColor& Color, class UFont* Font, float Scale = 1.f);
 	/**
 	 * Короткая вспышка в правом верхнем углу: «задача выполнена».
@@ -85,6 +92,8 @@ protected:
 	float ChapterDuration = 0.f;
 
 	// Всплывающая отметка выполненной задачи.
+	/** Название текущей главы для надписи над титром. */
+	FString ChapterName = TEXT("Глава первая");
 	FString TaskDoneText;
 	float TaskDoneTime = 0.f;
 	float TaskDoneDuration = 0.f;

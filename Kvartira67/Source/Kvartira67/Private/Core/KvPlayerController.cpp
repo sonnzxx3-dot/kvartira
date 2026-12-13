@@ -68,6 +68,53 @@ void AKvPlayerController::BeginPlay()
 	{
 		Story->OnEndingReached.AddDynamic(this, &AKvPlayerController::HandleEndingReached);
 		Story->OnTaskChanged.AddDynamic(this, &AKvPlayerController::HandleTaskChanged);
+		Story->OnChapterChanged.AddDynamic(this, &AKvPlayerController::HandleChapterChanged);
+	}
+}
+
+void AKvPlayerController::HandleChapterChanged(EKvChapter NewChapter, int32 InClockMinutes)
+{
+	// Часы в HUD читаются напрямую из подсистемы, а вот титр главы —
+	// нет: он был зашит строкой «ГЛАВА ПЕРВАЯ» и не менялся ни разу.
+	FString Name;
+	FString Card;
+	switch (NewChapter)
+	{
+	case EKvChapter::Wake:
+		Name = TEXT("Глава первая");
+		Card = TEXT("До полуночи");
+		break;
+	case EKvChapter::FirstKnock:
+		Name = TEXT("Глава вторая");
+		Card = TEXT("Стук");
+		break;
+	case EKvChapter::Peephole:
+		Name = TEXT("Глава третья");
+		Card = TEXT("Кто там");
+		break;
+	case EKvChapter::Mirror:
+		Name = TEXT("Глава четвёртая");
+		Card = TEXT("Зеркало");
+		break;
+	case EKvChapter::Finale:
+		Name = TEXT("Глава пятая");
+		Card = TEXT("23:67");
+		break;
+	default:
+		Name = TEXT("Глава");
+		break;
+	}
+
+	AKvHud* H = GetKvHud();
+	if (!H) return;
+
+	H->SetChapterSubtitle(Name);
+
+	// Титр показываем только на СОБЫТИЙНЫХ главах, а не на «Пробуждении»:
+	// на старте его уже показал GameMode, и второй раз он наложится.
+	if (!Card.IsEmpty() && NewChapter != EKvChapter::Wake)
+	{
+		H->ShowChapterCard(FText::FromString(Card), 4.2f);
 	}
 }
 

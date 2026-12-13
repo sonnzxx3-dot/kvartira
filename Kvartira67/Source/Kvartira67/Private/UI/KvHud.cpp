@@ -56,6 +56,11 @@ void AKvHud::SetPrompt(const FText& Text)
 	PromptText = Text;
 }
 
+void AKvHud::SetChapterSubtitle(const FString& InChapterName)
+{
+	ChapterName = InChapterName;
+}
+
 void AKvHud::ShowChapterCard(const FText& Title, float Duration)
 {
 	ChapterTitle = Title;
@@ -319,7 +324,7 @@ void AKvHud::DrawChapter()
 	// подъём, но именно он читается как «появление», а не «включение».
 	const float Y = Canvas->ClipY * 0.14f + FMath::Lerp(6.f, 0.f, In);
 
-	DrawCentered(TEXT("ГЛАВА ПЕРВАЯ"), Y - 26.f, FLinearColor(0.72f, 0.62f, 0.44f, A * 0.85f), FontSmall, 0.9f);
+	DrawCentered(ChapterName.ToUpper(), Y - 26.f, FLinearColor(0.72f, 0.62f, 0.44f, A * 0.85f), FontSmall, 0.9f);
 	DrawCentered(ChapterTitle.ToString(), Y, FLinearColor(0.95f, 0.91f, 0.82f, A), FontBig, 1.35f);
 
 	// Тонкая линия под названием — тот самый «дорогой» штрих.
