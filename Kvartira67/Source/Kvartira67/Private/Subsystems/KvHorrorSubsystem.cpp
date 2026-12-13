@@ -428,7 +428,12 @@ void UKvHorrorSubsystem::PlayPeepholeOn()
 
 void UKvHorrorSubsystem::UnfreezeBreathing()
 {
-	bBreathFrozen = false;
+	// Идемпотентность. Раньше функция создавала компонент каждый раз,
+	// не глядя на существующий, а bBreathFrozen только записывался и
+	// никем не читался. Один лишний вызов — и на свете два зацикленных
+	// звука дыхания с вдвое громким «хрипом» в наушниках.
+	if (BreathComp) return;
+
 	if (!GetWorld()) return;
 	USoundBase* Loop = BreathLoop ? BreathLoop : MakeProceduralSound(9);
 	if (!Loop) return;
@@ -447,7 +452,6 @@ void UKvHorrorSubsystem::ResetHorror()
 	HeartFade = 0.f;
 	FootstepBudget = 0.f;
 	CreakBudget = 0.f;
-	bBreathFrozen = false;
 
 	if (HeartComp)
 	{
