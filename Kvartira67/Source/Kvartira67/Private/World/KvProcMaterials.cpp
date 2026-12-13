@@ -54,8 +54,12 @@ UTexture2D* UKvProcMaterials::MakeSolid(const FColor& C)
 	if (!Tex) return nullptr;
 	Tex->SRGB = true;
 	Tex->Filter = TF_Bilinear;
+	// Защита: CreateTransient в редких случаях отдаёт текстуру без платформенных
+	// данных или без мипов. Обращение к Mips[0] тогда — падение в первом же кадре.
+	if (!Tex->GetPlatformData() || Tex->GetPlatformData()->Mips.Num() == 0) return nullptr;
 	FTexture2DMipMap& Mip = Tex->GetPlatformData()->Mips[0];
 	void* Dest = Mip.BulkData.Lock(LOCK_READ_WRITE);
+	if (!Dest) { Mip.BulkData.Unlock(); return nullptr; }
 	FMemory::Memcpy(Dest, Data.GetData(), S * S * sizeof(FColor));
 	Mip.BulkData.Unlock();
 	Tex->UpdateResource();
@@ -144,8 +148,12 @@ UTexture2D* UKvProcMaterials::MakeTexture(int32 TexSize, const FColor& Base, con
 	Tex->AddressX = TA_Wrap;
 	Tex->AddressY = TA_Wrap;
 
+	// Защита: CreateTransient в редких случаях отдаёт текстуру без платформенных
+	// данных или без мипов. Обращение к Mips[0] тогда — падение в первом же кадре.
+	if (!Tex->GetPlatformData() || Tex->GetPlatformData()->Mips.Num() == 0) return nullptr;
 	FTexture2DMipMap& Mip = Tex->GetPlatformData()->Mips[0];
 	void* Dest = Mip.BulkData.Lock(LOCK_READ_WRITE);
+	if (!Dest) { Mip.BulkData.Unlock(); return nullptr; }
 	FMemory::Memcpy(Dest, Data.GetData(), TexSize * TexSize * sizeof(FColor));
 	Mip.BulkData.Unlock();
 	Tex->UpdateResource();
