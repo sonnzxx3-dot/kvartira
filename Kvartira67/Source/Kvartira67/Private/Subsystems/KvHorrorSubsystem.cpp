@@ -43,6 +43,8 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	case 8: Duration = 1.20f; break;  // луп сердцебиения
 	case 9: Duration = 4.00f; break;  // луп дыхания
 	case 10: Duration = 6.00f; break; // фоновый гул дома (луп)
+	case 11: Duration = 0.16f; break; // щелчок выключателя
+	case 12: Duration = 2.20f; break; // «вздох дома»: свет умирает
 	default: break;
 	}
 
@@ -180,6 +182,35 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 				Sample = (Mains + Hum + Room) * 0.55f + Air;
 			}
 			break;
+
+		case 11: // ЩЕЛЧОК ВЫКЛЮЧАТЕЛЯ.
+			// Выключатель в спальне — поворотный момент сюжета, и он
+			// происходил в полной тишине: свет гас, а слух не получал
+			// ничего. Мозг ждёт щелчка, его отсутствие читается как баг.
+			// Механика: очень короткий шумовой всплеск + щелчок корпуса.
+			{
+				const float Env = FMath::Exp(-T * 90.f);        // 11 мс
+				const float Click = Rnd.FRandRange(-1.f, 1.f);
+				const float Body = FMath::Sin(2.f * PI * 1400.f * T) * 0.5f;
+				Sample = (Click * 0.7f + Body) * Env;
+			}
+			break;
+
+		case 12: // «ВЗДОХ ДОМА»: лампы умирают не мгновенно.
+			// Два тона, уходящих вниз по частоте (160 -> 40 Гц), и шум,
+			// который уходит вместе с ними. Читается как выдох — то есть
+			// как будто дом выключил свет сам, а не выключатель.
+			{
+				const float Env = FMath::Sin(PI * U);                      // вход-выход
+				const float Fall = FMath::Pow(FMath::Clamp(U * 1.15f, 0.f, 1.f), 1.6f);
+				const float F1 = FMath::Lerp(160.f, 38.f, Fall);
+				const float F2 = FMath::Lerp(240.f, 61.f, Fall);           // квинта
+				const float Low = FMath::Sin(2.f * PI * F1 * T) * 0.42f;
+				const float Low2 = FMath::Sin(2.f * PI * F2 * T) * 0.18f;
+				const float Air = Rnd.FRandRange(-1.f, 1.f) * 0.14f * (1.f - Fall);
+				Sample = (Low + Low2 + Air) * Env;
+			}
+			break;
 		}
 
 		PCM[i] = static_cast<int16>(FMath::Clamp(Sample, -1.f, 1.f) * 32760.f);
@@ -193,7 +224,11 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	Wave->NumChannels = 1;
 	Wave->Duration = Duration;
 	Wave->SoundGroup = SOUNDGROUP_Default;
-	Wave->bLooping = (Kind == 8 || Kind == 9);   // сердцебиение и дыхание — лупы
+	// Гул дома (10) тоже луп — и это было пропущено: он играл шесть
+	// секунд после старта и замолкал навсегда. AmbientComp создаётся
+	// один раз и не пересоздаётся, поэтому фоновая атмосфера просто
+	// исчезала, и вся игра дальше шла в тишине, кроме событийных звуков.
+	Wave->bLooping = (Kind == 8 || Kind == 9 || Kind == 10);   // лупы: сердце, дыхание, гул
 
 	// DecompressionType публичное поле и по умолчанию DTYPE_Setup. В этом
 	// состоянии движок ищет СЖАТЫЕ данные (их у нас нет) и звучит тишиной.
@@ -259,6 +294,9 @@ void UKvHorrorSubsystem::Deinitialize()
 	if (UWorld* W = GetWorld())
 	{
 		W->GetTimerManager().ClearTimer(MixTimer);
+		// Отложенный «вздох дома» тоже снимаем: иначе он доиграет
+		// уже в другом мире, поверх чужой тишины.
+		W->GetTimerManager().ClearTimer(LightsSighTimer);
 	}
 	Super::Deinitialize();
 }
@@ -476,6 +514,34 @@ void UKvHorrorSubsystem::ResetHorror()
 	{
 		W->GetTimerManager().ClearTimer(MixTimer);
 		W->GetTimerManager().SetTimer(MixTimer, [this]() { UpdateMix(); }, 0.15f, true);
+	}
+}
+
+void UKvHorrorSubsystem::PlayLightsOut(const FVector& At)
+{
+	if (!GetWorld()) return;
+
+	// Щелчок — от выключателя, то есть 3D в точке. Вздох — 2D: он не
+	// «из точки», он сразу везде, потому что гаснет весь дом.
+	if (USoundBase* Click = MakeProceduralSound(11))
+	{
+		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Click, At, 0.75f, 1.f);
+	}
+	// Вздох чуть позже щелчка: сначала контакт, потом темнота.
+	// Таймер — ПОЛЕМ, не локальной переменной. Локальный FTimerHandle
+	// нечем отменить, и после рестарта эта лямбда прилетела бы в новую
+	// сессию, сыграв «вздох» посреди тихой спальни.
+	if (UWorld* W = GetWorld())
+	{
+		W->GetTimerManager().ClearTimer(LightsSighTimer);
+		W->GetTimerManager().SetTimer(LightsSighTimer, [this]()
+		{
+			if (!GetWorld()) return;
+			if (USoundBase* S = MakeProceduralSound(12))
+			{
+				UGameplayStatics::PlaySound2D(GetWorld(), S, 0.55f);
+			}
+		}, 0.06f, false);
 	}
 }
 

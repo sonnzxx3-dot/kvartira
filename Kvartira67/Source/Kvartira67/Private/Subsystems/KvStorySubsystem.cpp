@@ -868,6 +868,13 @@ void UKvStorySubsystem::DoLightsOff()
 	{
 		HS->SetFear(FMath::Max(HS->GetFear(), 0.6f));
 		HS->PlayBreath();
+		// Щелчок выключателя и выдох дома. Без этого поворотный момент
+		// сюжета проходил в полной тишине: свет гас, а слух не получал
+		// ничего — мозг ждёт щелчка, его отсутствие читается как баг.
+		if (PlayerCharacter.IsValid())
+		{
+			HS->PlayLightsOut(PlayerCharacter->GetActorLocation());
+		}
 	}
 
 	if (!bBedroomDoorClosed)
