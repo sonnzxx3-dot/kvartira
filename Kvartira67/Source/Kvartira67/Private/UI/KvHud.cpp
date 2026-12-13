@@ -229,7 +229,12 @@ void AKvHud::DrawHUD()
 		DrawPromptBlock();
 		DrawToast();
 		DrawTaskDone();
-		if (bJournalVisible) DrawJournal();
+		// Зовём ВСЕГДА, а не только когда открыт: иначе панель успевает
+		// проявиться, но не успевает угаснуть — на закрытии она
+		// пропадала бы одним кадром, то есть ровно та беда, которую
+		// эта плавность и должна убрать. Внутри есть ранний выход
+		// по JournalAlpha, так что закрытый журнал ничего не рисует.
+		DrawJournal();
 	}
 
 	DrawStartFade();
@@ -484,6 +489,16 @@ void AKvHud::DrawJournal()
 {
 	if (!Story) return;
 
+	// Журнал по J включался и выключался одним кадром: панель просто
+	// возникала поперёк экрана. В игре, где всё остальное проявляется,
+	// это самый заметный «программный» элемент.
+	// 0.14 с на вход, 0.10 с на выход — журнал нужен быстро, это
+	// инструмент, а не кинематографический элемент.
+	const float JDT = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
+	JournalAlpha = FMath::FInterpTo(JournalAlpha, bJournalVisible ? 1.f : 0.f, JDT, 18.f);
+	if (JournalAlpha <= 0.01f) return;
+	const float JA = FMath::Clamp(JournalAlpha, 0.f, 1.f);
+
 	const float W = 360.f;
 	const float X = Canvas->ClipX - W - 40.f;
 	const float Y = 60.f;
@@ -515,14 +530,15 @@ void AKvHud::DrawJournal()
 		}
 	}
 
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.72f), X, Y, W,
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.72f * JA), X, Y, W,
 		56.f + FMath::Max(1, RowText.Num()) * LineH + 16.f);
-	DrawText(TEXT("ЗАПИСИ"), Brass, X + 20.f, Y + 14.f, FontSmall, 0.95f);
+	DrawText(TEXT("ЗАПИСИ"), FLinearColor(Brass.R, Brass.G, Brass.B, Brass.A * JA), X + 20.f, Y + 14.f, FontSmall, 0.95f);
 
 	float LY = Y + 46.f;
 	for (int32 i = 0; i < RowText.Num(); ++i)
 	{
-		DrawText(RowText[i], RowColor[i], X + 20.f, LY, FontSmall, 0.95f);
+		const FLinearColor RC = RowColor[i];
+		DrawText(RowText[i], FLinearColor(RC.R, RC.G, RC.B, RC.A * JA), X + 20.f, LY, FontSmall, 0.95f);
 		LY += LineH;
 	}
 }
