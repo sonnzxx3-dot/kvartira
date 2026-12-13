@@ -5,12 +5,15 @@
 #include "Horror/KvCreature.h"
 #include "UI/KvHud.h"
 #include "World/KvRoomVolume.h"
+#include "World/KvProcMaterials.h"
 #include "World/KvDoorActor.h"
 #include "World/KvAtmosphere.h"
 #include "World/KvFlickerLight.h"
 #include "Components/PointLightComponent.h"
 
 #include "Engine/World.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -74,6 +77,13 @@ void UKvStorySubsystem::ResetStory()
 	MirrorLookAccum = 0.f;
 	ClockTickAccum = 0.f;
 	Fear = 0.f;
+
+	// Записка не должна висеть на зеркале в новой игре: её ещё не «написали».
+	if (NoteActor.IsValid())
+	{
+		NoteActor->Destroy();
+	}
+	NoteActor.Reset();
 	bStoryStarted = false;
 	HudPrompt = FText::GetEmpty();
 }
@@ -573,6 +583,39 @@ void UKvStorySubsystem::SpawnNoteOnMirror()
 
 	ShowToast(FText::FromString(TEXT("На зеркале — записка")));
 	AddTask(TEXT("mirror"), FText::FromString(TEXT("Подойти к зеркалу в спальне")));
+
+	// Сам листок. Раньше сюжет объявлял записку только тостом и задачей:
+	// игрок приходил к зеркалу, а там ничего нового не появлялось. Теперь
+	// на стекле лежит светлый прямоугольник 30x22 см — видно, что читать.
+	if (UWorld* W = GetWorld())
+	{
+		if (!NoteActor.IsValid())
+		{
+			// Чуть впереди зеркала (стекло на X=6.09), чтобы не утонуть в нём.
+			const FVector Loc(6.02f * 100.f, 11.90f * 100.f, 1.62f * 100.f);
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+			AStaticMeshActor* Note = W->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Loc, FRotator::ZeroRotator, Params);
+			if (Note)
+			{
+				if (UStaticMeshComponent* C = Note->GetStaticMeshComponent())
+				{
+					C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+					C->SetMobility(EComponentMobility::Movable);
+					C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					// Бумага: светлее всего в комнате, чтобы глаз цеплялся сразу.
+					if (UMaterialInterface* Hdmi = UKvProcMaterials::Get(EKvPalette::Ceiling))
+					{
+						C->SetMaterial(0, Hdmi);
+					}
+				}
+				Note->SetActorScale3D(FVector(0.012f, 0.30f, 0.22f));   // 1.2 x 30 x 22 см
+				Note->SetActorRotation(FRotator(0.f, 0.f, -4.f));       // криво наклеена — как настоящее
+				NoteActor = Note;
+			}
+		}
+	}
 
 	if (Creature.IsValid()) Creature->Vanish();
 }
