@@ -83,7 +83,10 @@ void AKvCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed,  this, &AKvCharacter::InteractPressed);
 	PlayerInputComponent->BindAction(TEXT("Journal"),  IE_Pressed,  this, &AKvCharacter::JournalPressed);
 	PlayerInputComponent->BindAction(TEXT("Mute"),     IE_Pressed,  this, &AKvCharacter::MutePressed);
-	PlayerInputComponent->BindAction(TEXT("Pause"),    IE_Pressed,  this, &AKvCharacter::PausePressed);
+	// bExecuteWhenPaused обязателен: по умолчанию действия на паузе НЕ приходят,
+	// и второй Esc не мог снять паузу — игрок оставался в замороженной игре.
+	PlayerInputComponent->BindAction(TEXT("Pause"), IE_Pressed, this, &AKvCharacter::PausePressed)
+		.bExecuteWhenPaused = true;
 	PlayerInputComponent->BindAction(TEXT("Sprint"),   IE_Pressed,  this, &AKvCharacter::SprintStarted);
 	PlayerInputComponent->BindAction(TEXT("Sprint"),   IE_Released, this, &AKvCharacter::SprintStopped);
 
