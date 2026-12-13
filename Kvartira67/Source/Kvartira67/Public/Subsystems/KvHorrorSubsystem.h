@@ -103,6 +103,12 @@ protected:
 
 	float Fear = 0.f;
 	float HeartRate = 0.22f;
+	/**
+	 * Огибающая сердцебиения 0..1. Нужна, чтобы луп и входил, и УХОДИЛ:
+	 * без неё сердце, включившись один раз при испуге, стучало до
+	 * перезапуска игры, даже когда страх давно упал.
+	 */
+	float HeartFade = 0.f;
 	float FootstepBudget = 0.f;
 	float CreakBudget = 0.f;
 	bool bMuted = false;
