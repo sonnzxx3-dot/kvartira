@@ -88,6 +88,16 @@ void AKvGameMode::EnsurePlayableWorld()
 		// Экспоненциальный туман карты тоже дефолтный: наш живёт в KvAtmosphere.
 		for (TActorIterator<AExponentialHeightFog> It(W); It; ++It) { It->Destroy(); }
 
+		// Облака из дефолтной карты: на скриншоте они видны в списке акторов
+		// и дают дневное небо даже после гашения солнца.
+		for (TActorIterator<AActor> It(W); It; ++It)
+		{
+			if (It->GetClass()->GetName().Contains(TEXT("VolumetricCloud")))
+			{
+				It->Destroy();
+			}
+		}
+
 		// Скай-сфера из дефолтной карты: серый шар размером с мир, изнутри он
 		// и даёт тот самый ровный синеватый фон вместо черноты за окнами.
 		for (TActorIterator<AStaticMeshActor> It(W); It; ++It)
@@ -152,28 +162,56 @@ void AKvGameMode::EnsurePlayableWorld()
 	StartLocation = FVector(254.f, 1005.f, 95.f);
 	StartRotation = FRotator(0.f, 0.f, 0.f);
 
-	// Project Settings → Game → «Квартира 67» может переопределить точку старта.
-	if (Settings && !Settings->PlayerStartLocation.IsNearlyZero())
+	// ПРИОРИТЕТ (и это была главная причина «игрок снаружи»):
+	//   1) настройка проекта — она знает про спальню;
+	//   2) PlayerStart, но только НАШ (KV_PlayerStart) или лежащий внутри квартиры;
+	//   3) дефолт в коде.
+	//
+	// Раньше код брал ЛЮБОЙ найденный PlayerStart и затирал им настройку.
+	// Дефолтная карта UE содержит свой PlayerStart в (0,0,0) — вне квартиры
+	// и под полом. Игрок честно телепортировался туда, отсюда и вид снаружи.
+	const bool bSettingsOverride = Settings && !Settings->PlayerStartLocation.IsNearlyZero();
+	if (bSettingsOverride)
 	{
 		StartLocation = Settings->PlayerStartLocation;
 		StartRotation = Settings->PlayerStartRotation;
 	}
 
+	// Квартира занимает примерно X -2.6..6.2, Y 0..18 (в метрах). Всё, что за
+	// этими пределами, — не наш PlayerStart.
+	auto InsideApartment = [](const FVector& P)
+	{
+		return P.X > -300.f && P.X < 700.f && P.Y > -100.f && P.Y < 1850.f;
+	};
+
 	bool bHasStart = false;
 	for (TActorIterator<APlayerStart> It(W); It; ++It)
 	{
-		StartLocation = It->GetActorLocation();
+		const FVector Loc = It->GetActorLocation();
+		// Метка ставится только под WITH_EDITOR, поэтому проверяем и тег.
+		const bool bIsOurs = It->GetActorNameOrLabel().Contains(TEXT("KV_PlayerStart"))
+			|| It->ActorHasTag(TEXT("KV_PlayerStart"));
+
+		// Настройка проекта главнее любого чужого PlayerStart.
+		if (bSettingsOverride && !bIsOurs) continue;
+		// Чужой PlayerStart вне квартиры игнорируем: именно он уводил игрока наружу.
+		if (!bIsOurs && !InsideApartment(Loc)) continue;
+
+		StartLocation = Loc;
 		StartRotation = It->GetActorRotation();
 		bHasStart = true;
 		break;
 	}
 	if (!bHasStart)
 	{
-		if (APlayerStart* PS = W->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), StartLocation, StartRotation))
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (APlayerStart* PS = W->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), StartLocation, StartRotation, Params))
 		{
 #if WITH_EDITOR
 			PS->SetActorLabel(TEXT("KV_PlayerStart"));
 #endif
+			PS->Tags.Add(TEXT("KV_PlayerStart"));
 			(void)PS;
 		}
 	}
@@ -220,9 +258,11 @@ AActor* AKvGameMode::ChoosePlayerStart_Implementation(AController* Player)
 	UWorld* W = GetWorld();
 	if (!W) return nullptr;
 
+	// Только наш PlayerStart: чужой из дефолтной карты стоит вне квартиры.
 	for (TActorIterator<APlayerStart> It(W); It; ++It)
 	{
-		return *It;
+		if (It->GetActorNameOrLabel().Contains(TEXT("KV_PlayerStart"))
+			|| It->ActorHasTag(TEXT("KV_PlayerStart"))) return *It;
 	}
 
 	FActorSpawnParameters Params;
