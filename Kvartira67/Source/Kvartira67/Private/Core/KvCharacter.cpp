@@ -40,7 +40,7 @@ AKvCharacter::AKvCharacter()
 	BaseCameraZ = EyeHeight - 88.f;
 	Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
 	Camera->bUsePawnControlRotation = true;
-	Camera->FieldOfView = 88.f;
+	Camera->FieldOfView = BaseFov;
 	Camera->PostProcessBlendWeight = 1.f;
 
 	GetMesh()->SetVisibility(false, true);
@@ -333,6 +333,18 @@ void AKvCharacter::UpdateCameraMotion(float DeltaSeconds)
 		ShakeX = FMath::Sin(ShakePhase) * Env;
 		ShakeY = FMath::Sin(ShakePhase * 0.83f + 1.7f) * Env * 0.6f;
 		ShakeZ = FMath::Sin(ShakePhase * 1.21f + 0.4f) * Env * 0.8f;
+	}
+
+	// --- поле зрения сжимается от страха ---
+	// Только когда камера под управлением персонажа: у глазка свой FOV,
+	// и перезаписывать его отсюда нельзя, иначе туннель «дёрнется».
+	if (Camera->bUsePawnControlRotation)
+	{
+		UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>();
+		const float F = HS ? FMath::Clamp(HS->GetFear(), 0.f, 1.f) : 0.f;
+		const float TargetFov = BaseFov - F * FearFovNarrowing;
+		// Плавно, чтобы не превращалось в рывок при мгновенном испуге.
+		Camera->FieldOfView = FMath::FInterpTo(Camera->FieldOfView, TargetFov, DeltaSeconds, 1.4f);
 	}
 
 	// ВАЖНО: одна запись за кадр, из суммы. Раньше UpdateBreathing и
