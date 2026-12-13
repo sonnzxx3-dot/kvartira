@@ -301,7 +301,7 @@ void AKvApartmentBuilder::BuildApartment()
 	// Ванная и кладовая: проёмы были прорублены до ПОТОЛКА — над ними зияла
 	// щель 2.02..2.80 м, через которую из коридора был виден верх ванной.
 	Lintel(TEXT("Lintel_Bath"),    0.f, 6.0f, 0.f, 7.3f);
-	Lintel(TEXT("Lintel_Storage"), 0.f, 10.4f, 0.f, 11.2f);
+	Lintel(TEXT("Lintel_Storage"), 0.f, 10.35f, 0.f, 11.25f);
 
 	// ---------- стены: те же проёмы, что в веб-срезе
 	int32 W = 0;
@@ -340,7 +340,7 @@ void AKvApartmentBuilder::BuildApartment()
 	WallN(0.f, 4.5f, 0.55f, 4.5f); WallN(1.45f, 4.5f, 2.f, 4.5f); WallN(2.f, 4.5f, 5.f, 4.5f);
 	WallN(5.f, 0.f, 5.f, 4.5f);
 	// коридор
-	WallN(0.f, 4.5f, 0.f, 6.f); WallN(0.f, 7.3f, 0.f, 9.6f); WallN(0.f, 9.6f, 0.f, 10.4f); WallN(0.f, 11.2f, 0.f, 13.5f);
+	WallN(0.f, 4.5f, 0.f, 6.f); WallN(0.f, 7.3f, 0.f, 9.6f); WallN(0.f, 9.6f, 0.f, 10.35f); WallN(0.f, 11.25f, 0.f, 13.5f);
 	WallN(2.f, 5.6f, 2.f, 6.f); WallN(2.f, 6.f, 2.f, 10.55f); WallN(2.f, 11.45f, 2.f, 13.5f);
 	WallN(0.f, 13.5f, 0.45f, 13.5f); WallN(1.35f, 13.5f, 2.f, 13.5f);
 	// кухня
