@@ -168,6 +168,10 @@ AKvDoorActor* AKvApartmentBuilder::Door(const FString& Name, const FVector& LocM
 #endif
 	D->StoryTag = Tag;
 	D->bLocked = bLocked;
+	// Дверь спальни — та, которую игрок ЗАХЛОПЫВАЕТ по сюжету перед зеркалом.
+	// Раньше bSlam никто не выставлял, флаг был мёртвым, и все двери звучали
+	// одинаковым тихим скрипом. Входная дверь заперта, ей хлопок не нужен.
+	D->bSlam = (Tag == TEXT("door_bedroom"));
 	if (D->Leaf)
 	{
 		UMaterialInterface* Mat = LoadMaterialByName(bLocked ? TEXT("M_DoorEntrance") : TEXT("M_Door"),
