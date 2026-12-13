@@ -151,6 +151,11 @@ private:
 	 * в одном кадре и обратно — рывок, который ловит даже неопытный глаз.
 	 * Теперь 0.45 с перелёта с SmoothStep по позиции и повороту.
 	 */
+	/** Импульс мыши за кадр по Y — из него считается наклон. */
+	float LookRoll = 0.f;
+	/** Текущий сглаженный крен камеры, градусы. */
+	float CamRoll = 0.f;
+
 	FVector PeepFromLoc;
 	FRotator PeepFromRot;
 	float PeepFromFov = 0.f;
