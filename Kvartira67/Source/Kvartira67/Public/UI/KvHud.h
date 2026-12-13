@@ -49,9 +49,17 @@ protected:
 	/** Экран паузы: без него Esc просто замораживал картинку без единой надписи. */
 	void DrawPause();
 	void DrawToast();
+	void DrawTaskDone();
 	void DrawChapter();
 
 	void DrawCentered(const FString& Text, float Y, const FLinearColor& Color, class UFont* Font, float Scale = 1.f);
+	/**
+	 * Короткая вспышка в правом верхнем углу: «задача выполнена».
+	 * До неё выполненная задача не давала НИКАКОЙ обратной связи —
+	 * галочка появлялась только в журнале, который надо ещё открыть.
+	 */
+	void ShowTaskDone(const FString& TaskText);
+
 	void DrawWrappedText(const FString& Text, float X, float Y, float MaxWidth, const FLinearColor& Color, float Scale = 1.f, bool bCenter = false, bool bItalic = false);
 	FString WrapText(const FString& In, float MaxWidth, float Scale) const;
 
@@ -75,6 +83,11 @@ protected:
 	float ToastDuration = 0.f;
 	float ChapterTime = 0.f;
 	float ChapterDuration = 0.f;
+
+	// Всплывающая отметка выполненной задачи.
+	FString TaskDoneText;
+	float TaskDoneTime = 0.f;
+	float TaskDoneDuration = 0.f;
 	float PeepholeAmount = 0.f;
 
 	bool bJournalVisible = false;
