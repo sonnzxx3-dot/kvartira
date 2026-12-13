@@ -162,4 +162,7 @@ private:
 	bool bBedroomEnteredFirstTime = false;
 
 	float MirrorLookAccum = 0.f;
+
+	/** Накопитель на тиканье часов: секунда реального времени = один «тик». */
+	float ClockTickAccum = 0.f;
 };

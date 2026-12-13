@@ -11,6 +11,8 @@
 #include "Components/PointLightComponent.h"
 
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "EngineUtils.h"
@@ -151,6 +153,30 @@ void UKvStorySubsystem::TickStory(float DeltaSeconds, const FVector& PlayerLocat
 
 void UKvStorySubsystem::TickClock(float DeltaSeconds)
 {
+	// Тиканье слышно всегда — оно и создаёт «квартирную» тишину. Играем
+	// только когда игрок рядом с кухней, чтобы не тикало в голове всю игру.
+	ClockTickAccum += DeltaSeconds;
+	if (ClockTickAccum >= 1.0f)
+	{
+		ClockTickAccum = 0.f;
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			if (UWorld* W = GetWorld())
+			{
+				if (APlayerController* PC = W->GetFirstPlayerController())
+				{
+					if (APawn* P = PC->GetPawn())
+					{
+						// кухня: x 0..5 м, y 4.5..9 м
+						const FVector L = P->GetActorLocation();
+						const bool bNearKitchen = L.X > -100.f && L.X < 600.f && L.Y > 400.f && L.Y < 950.f;
+						if (bNearKitchen) HS->PlayClockTick();
+					}
+				}
+			}
+		}
+	}
+
 	// Часы идут, но «застревают» на 23:67 — минуты не переваливают за час.
 	if (!bClockJitter)
 	{
