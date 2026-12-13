@@ -12,6 +12,7 @@
 #include "Horror/KvCreature.h"
 #include "Horror/KvPeepholeActor.h"
 
+#include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
@@ -158,6 +159,20 @@ void AKvPlayerController::UpdateFocus()
 
 		const float Dot = FVector::DotProduct(To.GetSafeNormal(), Fwd);
 		if (Dot < InteractConeDot) continue;
+
+		// Видимость: без этой проверки через стену можно было открыть дверь
+		// из соседней комнаты и «прочитать» записку в спальне из коридора.
+		// Трассируем только к тем, кто в конусе — обычно это 1–2 актора.
+		if (Dot < 0.995f)
+		{
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(KvInteractVis), false, Chr);
+			Params.AddIgnoredActor(A);
+			if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Target, ECC_Visibility, Params))
+			{
+				continue;   // между глазом и объектом что-то есть — стена
+			}
+		}
 
 		const float Score = Dot - Dist * 0.01f;
 		if (Score > BestScore)
