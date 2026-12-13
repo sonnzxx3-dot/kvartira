@@ -310,6 +310,31 @@ void AKvApartmentBuilder::BuildApartment()
 		Wall(FString::Printf(TEXT("W_%02d"), W++), X1, Y1, X2, Y2, H);
 	};
 
+	// ---------- ОКНА ----------
+	// В наружных стенах были вырублены проёмы на ВСЮ ВЫСОТУ: кухня получала
+	// дыру 2.2 м от пола до потолка, спальня — 1.4 м. Игрок видел в них
+	// пустоту за квартирой и «лунное» пятно на полу из ниоткуда.
+	// Теперь это настоящие окна: подоконник 90 см, верх 2.3 м, стекло.
+	auto Window = [this](const TCHAR* Name, float X, float Y1, float Y2)
+	{
+		const float Mid = (Y1 + Y2) * 0.5f;
+		const float W = FMath::Abs(Y2 - Y1);
+		const FString Base(Name);
+
+		// подоконная часть 0..0.90
+		Box(Base + TEXT("_Sill"), FVector(X, Mid, 0.45f), FVector(0.16f, W, 0.90f),
+			UKvProcMaterials::Get(EKvPalette::WallHall));
+		// верхняя часть 2.30..2.80
+		Box(Base + TEXT("_Top"), FVector(X, Mid, 2.55f), FVector(0.16f, W, 0.50f),
+			UKvProcMaterials::Get(EKvPalette::WallHall));
+		// стекло: тонкое, холодное, утоплено в стену
+		Box(Base + TEXT("_Glass"), FVector(X, Mid, 1.60f), FVector(0.04f, W - 0.10f, 1.40f),
+			UKvProcMaterials::Get(EKvPalette::Mirror));
+		// переплёт посередине — чтобы окно читалось как окно, а не как экран
+		Box(Base + TEXT("_Mullion"), FVector(X - 0.03f, Mid, 1.60f), FVector(0.03f, 0.06f, 1.40f),
+			UKvProcMaterials::Get(EKvPalette::Door));
+	};
+
 	// зал
 	WallN(0.f, 0.f, 5.f, 0.f); WallN(0.f, 0.f, 0.f, 1.3f); WallN(0.f, 3.1f, 0.f, 4.5f);
 	WallN(0.f, 4.5f, 0.55f, 4.5f); WallN(1.45f, 4.5f, 2.f, 4.5f); WallN(2.f, 4.5f, 5.f, 4.5f);
@@ -465,8 +490,8 @@ void AKvApartmentBuilder::BuildApartment()
 		Box(TEXT("StorageJar_2"),   FVector(-2.28f, 9.85f, 1.34f), FVector(0.12f, 0.12f, 0.20f), Soft);
 
 		// --- подоконники и шторы на кухне и в спальне
-		Box(TEXT("KitchenCurtain"), FVector(6.05f, 5.55f, 1.55f), FVector(0.06f, 1.5f, 1.5f), Fabric);
-		Box(TEXT("BedroomCurtain"), FVector(6.12f, 10.30f, 1.55f), FVector(0.06f, 1.3f, 1.5f), Fabric);
+		Box(TEXT("KitchenCurtain"), FVector(6.16f, 7.50f, 1.55f), FVector(0.06f, 1.5f, 1.5f), Fabric);
+		Box(TEXT("BedroomCurtain"), FVector(6.16f, 11.70f, 1.55f), FVector(0.06f, 1.3f, 1.5f), Fabric);
 
 		// --- лестничная клетка: перила, почтовые ящики, лампа
 		Box(TEXT("StairRail"),   FVector(3.35f, 15.6f, 1.0f), FVector(0.07f, 4.6f, 0.07f), Wood);
@@ -479,7 +504,9 @@ void AKvApartmentBuilder::BuildApartment()
 	// Предметы висят НА стене, а не внутри неё: стена 16 см, значит центр
 	// предмета на 8+3 = 11 см внутрь от осевой линии стены.
 	Prop(TEXT("KV_Clock"),  FVector(5.89f, 7.90f, 1.80f), TEXT("clock_kitchen"), TEXT("Посмотреть на часы"));
-	Prop(TEXT("KV_Mirror"), FVector(6.09f, 11.90f, 1.55f), TEXT("mirror_bed"),   TEXT("Посмотреть в зеркало"));
+		// Зеркало — на ГЛУХОЙ части стены (окно спальни занимает Y 11.0..12.4).
+	// Раньше оно висело на Y=11.90, ровно посреди окна: стекло в стекле.
+	Prop(TEXT("KV_Mirror"), FVector(6.09f, 10.30f, 1.55f), TEXT("mirror_bed"),   TEXT("Посмотреть в зеркало"));
 	Prop(TEXT("KV_Switch"), FVector(1.89f, 12.30f, 1.30f), TEXT("switch"),        TEXT("Выключатель"));
 
 	// Проёмы: зал 0.55..1.45 по X (стена вдоль X) → створка идёт по +X, yaw 90.
@@ -494,6 +521,10 @@ void AKvApartmentBuilder::BuildApartment()
 		BedroomDoor->OpenAngle = -88.f;
 	}
 	Door(TEXT("KV_Door_Entrance"), FVector(1.35f, 13.5f, 0.f),  90.f, TEXT("door_entrance"), true);
+
+	// окна в наружных стенах (X=6 — кухня, X=6.2 — спальня)
+	Window(TEXT("Win_Kitchen"), 6.0f, 6.4f, 8.6f);
+	Window(TEXT("Win_Bedroom"), 6.2f, 11.0f, 12.4f);
 
 	// глазок ставим чуть за стеной: камера должна оказаться на площадке, а не в коридоре.
 	// yaw 90 — взгляд вдоль +Y, наружу из квартиры.
