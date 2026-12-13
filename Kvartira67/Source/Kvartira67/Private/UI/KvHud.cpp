@@ -263,11 +263,29 @@ void AKvHud::DrawClock()
 void AKvHud::DrawChapter()
 {
 	if (ChapterTitle.IsEmpty() || ChapterTime <= 0.f) return;
-	const float A = FMath::Clamp(ChapterTime / 1.2f, 0.f, 1.f);
-	const float Y = Canvas->ClipY * 0.14f;
+
+	// Карточка главы жила НА ВЫХОДЕ: альфа падала только в последние 1.2 с,
+	// а появлялась она мгновенно, в полную силу. Название «До полуночи»
+	// просто возникало поверх кадра — как вылетевший баг, а не как титр.
+	//
+	// Теперь симметрично: 0.9 с на проявление, 1.2 с на угасание.
+	const float Elapsed = ChapterDuration - ChapterTime;
+	const float In = FMath::Clamp(Elapsed / 0.9f, 0.f, 1.f);
+	const float Out = FMath::Clamp(ChapterTime / 1.2f, 0.f, 1.f);
+	// Сглаживание: линейный вход-выход выглядит как ползунок, а не как кино.
+	const float A = FMath::SmoothStep(0.f, 1.f, FMath::Min(In, Out));
+
+	// Титр поднимается на пару пикселей пока проявляется — очень мягкий
+	// подъём, но именно он читается как «появление», а не «включение».
+	const float Y = Canvas->ClipY * 0.14f + FMath::Lerp(6.f, 0.f, In);
 
 	DrawCentered(TEXT("ГЛАВА ПЕРВАЯ"), Y - 26.f, FLinearColor(0.72f, 0.62f, 0.44f, A * 0.85f), FontSmall, 0.9f);
 	DrawCentered(ChapterTitle.ToString(), Y, FLinearColor(0.95f, 0.91f, 0.82f, A), FontBig, 1.35f);
+
+	// Тонкая линия под названием — тот самый «дорогой» штрих.
+	const float LineW = 120.f * A;
+	DrawRect(FLinearColor(0.72f, 0.62f, 0.44f, A * 0.55f),
+		Canvas->ClipX * 0.5f - LineW * 0.5f, Y + 34.f, LineW, 1.f);
 }
 
 void AKvHud::DrawSubtitleBlock()
@@ -297,19 +315,36 @@ void AKvHud::DrawSubtitleBlock()
 
 void AKvHud::DrawPromptBlock()
 {
-	if (PromptText.IsEmpty()) return;
+	// Подсказка возникала и пропадала одним кадром. Когда игрок ведёт
+	// мышью по комнате, прицел цепляет объекты и отпускает их десятки раз
+	// в секунду — и текст мигал, как неисправная лампочка. Проявление
+	// и угасание по 0.12 с убирают мигание полностью.
+	const float Target = PromptText.IsEmpty() ? 0.f : 1.f;
+	PromptAlpha = FMath::FInterpTo(PromptAlpha, Target, GetWorld()->GetDeltaSeconds(), 14.f);
+
+	if (PromptAlpha <= 0.02f) return;
 
 	const float Y = Canvas->ClipY * 0.66f;
 	const FString S = FString::Printf(TEXT("E — %s"), *PromptText.ToString().ToUpper());
-	DrawCentered(S, Y, FLinearColor(0.86f, 0.78f, 0.58f, 0.95f), FontSmall, 1.f);
+	DrawCentered(S, Y, FLinearColor(0.86f, 0.78f, 0.58f, 0.95f * PromptAlpha), FontSmall, 1.f);
 }
 
 void AKvHud::DrawToast()
 {
 	if (ToastText.IsEmpty()) return;
-	const float Y = Canvas->ClipY * 0.22f;
-	const FString S = ToastText.ToString();
-	DrawCentered(S, Y, FLinearColor(0.85f, 0.76f, 0.55f, 0.9f), FontSmall, 1.f);
+
+	// Тост не затухал: текст висел ровно в полную силу и в последнем кадре
+	// просто исчезал. Такой «обрыв» глаз ловит сразу, а стоит он дёшево:
+	// проявление 0.25 с, угасание 0.6 с, сглаживание — и он читается
+	// как сообщение, а не как выключенный слой.
+	const float Elapsed = ToastDuration - ToastTime;
+	const float In = FMath::Clamp(Elapsed / 0.25f, 0.f, 1.f);
+	const float Out = FMath::Clamp(ToastTime / 0.6f, 0.f, 1.f);
+	const float A = FMath::SmoothStep(0.f, 1.f, FMath::Min(In, Out)) * 0.9f;
+
+	// Чуть всплывает при появлении — движение читается как «пришло».
+	const float Y = Canvas->ClipY * 0.22f - FMath::Lerp(4.f, 0.f, In);
+	DrawCentered(ToastText.ToString(), Y, FLinearColor(0.85f, 0.76f, 0.55f, A), FontSmall, 1.f);
 }
 
 void AKvHud::DrawJournal()
