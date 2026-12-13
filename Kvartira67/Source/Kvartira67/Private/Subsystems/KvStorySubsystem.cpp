@@ -501,7 +501,10 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 		return;
 	}
 
-	if (StoryTag == TEXT("door_living") || StoryTag == TEXT("door_storage"))
+	// Двери без сюжетной нагрузки: просто открываются и закрываются.
+	// Тег обязан быть в списке, иначе он провалится в общий обработчик ниже.
+	if (StoryTag == TEXT("door_living") || StoryTag == TEXT("door_storage")
+		|| StoryTag == TEXT("door_bath") || StoryTag == TEXT("door_kitchen"))
 	{
 		return;
 	}
