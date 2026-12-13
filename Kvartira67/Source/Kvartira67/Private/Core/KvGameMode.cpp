@@ -1,4 +1,5 @@
 ﻿#include "Core/KvGameMode.h"
+#include "Kvartira67.h"
 #include "Core/KvPlayerController.h"
 #include "Core/KvCharacter.h"
 #include "Subsystems/KvStorySubsystem.h"
@@ -14,10 +15,12 @@
 #include "GameFramework/Pawn.h"
 #include "Components/BoxComponent.h"
 #include "Engine/DirectionalLight.h"
-#include "Components/SkyLightComponent.h"
+#include "Engine/SkyLight.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
 #include "TimerManager.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -89,11 +92,22 @@ void AKvGameMode::EnsurePlayableWorld()
 		// и даёт тот самый ровный синеватый фон вместо черноты за окнами.
 		for (TActorIterator<AStaticMeshActor> It(W); It; ++It)
 		{
-			const FString Label = It->GetActorNameOrLabel();
-			if (Label.Contains(TEXT("SkySphere")) || Label.Contains(TEXT("SM_SkySphere")))
+			bool bIsSky = It->GetActorNameOrLabel().Contains(TEXT("SkySphere"));
+			if (!bIsSky)
 			{
-				It->Destroy();
+				// Актор, созданный движком без метки, ловим по имени меша:
+				// дефолтная карта использует /Engine/EngineMeshes/SM_SkySphere.
+				if (const UStaticMeshComponent* SMC = It->GetStaticMeshComponent())
+				{
+					if (const UStaticMesh* Mesh = SMC->GetStaticMesh())
+					{
+						bIsSky = Mesh->GetName().Contains(TEXT("SkySphere"));
+					}
+				}
 			}
+			// Наша квартира строится ПОСЛЕ этого блока, поэтому здесь ещё
+			// нет ни одного нашего меша — можно гасить смело.
+			if (bIsSky) It->Destroy();
 		}
 
 		if (KilledLights > 0)
