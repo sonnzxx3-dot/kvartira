@@ -232,7 +232,20 @@ void AKvGameMode::EnsurePlayableWorld()
 	for (TActorIterator<AKvCreature> It(W); It; ++It) { bHasCreature = true; break; }
 	if (!bHasCreature)
 	{
-		W->SpawnActor<AKvCreature>(AKvCreature::StaticClass(), FVector(100.f, 1560.f, 104.f), FRotator(0.f, 180.f, 0.f));
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AKvCreature* Spawned = W->SpawnActor<AKvCreature>(
+			AKvCreature::StaticClass(), FVector(100.f, 1560.f, 104.f),
+			FRotator(0.f, 180.f, 0.f), Params))
+		{
+			UE_LOG(LogKvartira, Log, TEXT("фигура создана"));
+		}
+		else
+		{
+			// Молчаливый провал спавна — это игра без единого появления фигуры.
+			// Лучше явно видеть в логе: тогда баг ищут в спавне, а не в сюжете.
+			UE_LOG(LogKvartira, Warning, TEXT("фигура НЕ создана: SpawnActor вернул nullptr"));
+		}
 	}
 }
 
