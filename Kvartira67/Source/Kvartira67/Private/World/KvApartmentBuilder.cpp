@@ -3,6 +3,7 @@
 #include "World/KvFlickerLight.h"
 #include "Interaction/KvInteractableActor.h"
 #include "Horror/KvPeepholeActor.h"
+#include "World/KvSubtleMotion.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMeshActor.h"
@@ -134,6 +135,32 @@ AActor* AKvApartmentBuilder::Box(const FString& Name, const FVector& CenterM, co
 	A->SetActorRelativeLocation(CenterM * K);
 	A->SetActorRelativeScale3D(SizeM);
 	return A;
+}
+
+void AKvApartmentBuilder::Sway(AActor* Target, float Degrees, float Frequency, float Phase)
+{
+	if (!Target || !GetWorld()) return;
+
+	// Движение живёт на ОТДЕЛЬНОМ акторе, а не на самом предмете: у шторы
+	// трансформ задан билдером, и покачивать его напрямую — значит каждый
+	// кадр вычитать базу заново. Пусть базу держит AKvSubtleMotion, а штора
+	// висит на нём как ребёнок.
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	AKvSubtleMotion* M = GetWorld()->SpawnActor<AKvSubtleMotion>(
+		AKvSubtleMotion::StaticClass(), Target->GetActorLocation(), Target->GetActorRotation(), Params);
+	if (!M) return;
+
+	M->SwayDegrees = Degrees;
+	M->Frequency = Frequency;
+	M->PhaseOffset = Phase;
+	// Пульсация размера у шторы — 0, ткань не растягивается.
+	M->PulseScale = 0.f;
+
+	// Прикрепляем ровно в мировой трансформ, чтобы не сдвинуть штору.
+	M->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
+	Target->AttachToActor(M, FAttachmentTransformRules::KeepWorldTransform);
 }
 
 void AKvApartmentBuilder::Wall(const FString& Name, float X1, float Y1, float X2, float Y2, float Height, float Thickness)
@@ -527,8 +554,15 @@ void AKvApartmentBuilder::BuildApartment()
 		Box(TEXT("StorageJar_2"),   FVector(-2.28f, 9.85f, 1.34f), FVector(0.12f, 0.12f, 0.20f), Soft);
 
 		// --- подоконники и шторы на кухне и в спальне
-		Box(TEXT("KitchenCurtain"), FVector(6.16f, 7.50f, 1.55f), FVector(0.06f, 1.5f, 1.5f), Fabric);
-		Box(TEXT("BedroomCurtain"), FVector(6.16f, 11.70f, 1.55f), FVector(0.06f, 1.3f, 1.5f), Fabric);
+		// Шторы не статичны: через открытую створку тянет, и ткань еле
+		// заметно ходит. См. AKvSubtleMotion — это и есть весь эффект
+		// «комната живая», без него интерьер читается как макет.
+		AActor* KC = Box(TEXT("KitchenCurtain"), FVector(6.16f, 7.50f, 1.55f), FVector(0.06f, 1.5f, 1.5f), Fabric);
+		AActor* BC = Box(TEXT("BedroomCurtain"), FVector(6.16f, 11.70f, 1.55f), FVector(0.06f, 1.3f, 1.5f), Fabric);
+		Sway(KC, 1.4f, 0.22f, 0.0f);
+		// Фаза спальни сдвинута: две шторы в одном коридоре кадра,
+		// качающиеся синхронно, выдают, что это одна анимация на всех.
+		Sway(BC, 1.1f, 0.19f, 2.4f);
 
 		// --- лестничная клетка: перила, почтовые ящики, лампа
 		Box(TEXT("StairRail"),   FVector(3.35f, 15.6f, 1.0f), FVector(0.07f, 4.6f, 0.07f), Wood);
