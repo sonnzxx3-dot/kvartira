@@ -400,8 +400,51 @@ void AKvHud::DrawTaskDone()
 void AKvHud::DrawClock()
 {
 	if (!Story) return;
+
 	const FString T = Story->GetClockText().ToString();
-	DrawText(T, FLinearColor(0.88f, 0.80f, 0.62f, 0.72f), 34.f, Canvas->ClipY - 56.f, FontSmall, 1.15f);
+
+	// Проверка по ЗНАЧЕНИЮ, а не по строке. Строковая эвристика на
+	// «:7» ложно срабатывала бы на нормальном «23:07».
+	//
+	// ClockMinutes хранит минуты от полуночи и ограничен 23*60+67 = 1447.
+	// GetClockText при значении больше суток-по-часам НЕ делит на 60:
+	// он берёт час 23 и показывает остаток как минуты, то есть 67.
+	// Значит невозможное время начинается с 23:60, а не с «%60 >= 60» —
+	// 1447 % 60 даёт 7, и такая проверка не поймала бы ничего никогда.
+	const bool bImpossible = Story->GetClockMinutes() > 23 * 60 + 59;
+
+	// ЧАСЫ ДОЛЖНЫ ВЫДАВАТЬ СЕБЯ.
+	// «23:67» — центральная зацепка сюжета, но на экране это просто
+	// мелкий текст в углу серым по серому. Игрок читает время по
+	// привычке и не замечает невозможного.
+	//
+	// Как только минуты уходят за 60, часы начинают мелко дрожать и
+	// пульсировать в тёплый цвет. Никакого текста, никаких стрелок —
+	// только то, что «цифры не стоят на месте». Это ровно то чувство,
+	// которое должно возникнуть: прибор врёт, и он это знает.
+	const float DT2 = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
+	const float TargetJitter = bImpossible ? 1.f : 0.f;
+	ClockJitter = FMath::FInterpTo(ClockJitter, TargetJitter, DT2, 3.f);
+
+	if (ClockJitter > 0.01f)
+	{
+		ClockJitterPhase += DT2 * (7.f + ClockJitter * 6.f);
+	}
+
+	const float JX = FMath::Sin(ClockJitterPhase * 1.7f) * ClockJitter * 1.1f;
+	const float JY = FMath::Sin(ClockJitterPhase * 2.3f + 1.2f) * ClockJitter * 0.8f;
+	const float Pulse = 0.72f + 0.20f * ClockJitter * (0.5f + 0.5f * FMath::Sin(ClockJitterPhase * 0.9f));
+
+	// Цвет уходит в ржавый, когда время невозможное.
+	const FLinearColor Normal(0.88f, 0.80f, 0.62f, Pulse);
+	const FLinearColor Wrong (0.86f, 0.42f, 0.34f, Pulse);
+	const FLinearColor C(
+		FMath::Lerp(Normal.R, Wrong.R, ClockJitter),
+		FMath::Lerp(Normal.G, Wrong.G, ClockJitter),
+		FMath::Lerp(Normal.B, Wrong.B, ClockJitter),
+		Pulse);
+
+	DrawText(T, C, 34.f + JX, Canvas->ClipY - 56.f + JY, FontSmall, 1.15f);
 }
 
 void AKvHud::DrawChapter()

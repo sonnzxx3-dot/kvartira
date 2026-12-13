@@ -144,6 +144,11 @@ protected:
 	 */
 	float PauseAlpha = 0.f;
 	double LastPauseRealTime = 0.0;
+
+	/** Фаза дрожания часов. Растёт только когда время невозможное. */
+	float ClockJitterPhase = 0.f;
+	/** Текущая тряска часов в пикселях, сглаженная. */
+	float ClockJitter = 0.f;
 	bool bEndingShown = false;
 	EKvEnding EndingKind = EKvEnding::None;
 
