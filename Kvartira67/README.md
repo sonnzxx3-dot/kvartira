@@ -32,6 +32,8 @@
 | «This project requires the 'MetaSounds' plugin» | Ты открыл **старую копию**. Скачай проект заново (main, коммит `5da54e2` и новее) — в ней плагины не нужны вообще |
 | «Проект требует UMG / Niagara / GeometryScripting» | То же самое: старая копия. Возьми свежую |
 | «Модуль собран другой версией движка» | ПКМ по `Kvartira67.uproject` → **Switch Unreal Engine version** → 5.8 |
+| **Target Upgrade Required** (`BuildSettingsVersion`) | В `Source/*.Target.cs` должно быть `BuildSettingsVersion.V7`. В UE 5.8 значение V6 не собирается |
+| «Missing Kvartira67 Modules» | Это нормальный диалог первой сборки. Жми **Yes** — UE соберёт модуль. Нужен VS2022 с C++ |
 | Ошибка `MSB3073` / «не найден cl.exe» | Доустановить в Visual Studio Installer компонент «Разработка игр на C++» + Windows SDK |
 | Открылся пустой тёмный уровень | Это нормально: квартира строится при нажатии Play, в редакторе её не видно |
 | Чёрный экран в Play | Подождать 5–8 секунд: идёт компиляция шейдеров Lumen, потом картинка появляется |
