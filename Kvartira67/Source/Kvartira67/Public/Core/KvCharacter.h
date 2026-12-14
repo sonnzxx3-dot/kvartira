@@ -132,7 +132,8 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Move") float SprintSpeed = 300.f;
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float LookSensitivity = 0.55f;   // множитель к дельте мыши в пикселях
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BobAmplitude = 0.9f;
-	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BobFrequency = 8.2f;
+	/** Длина шага в см. Боб привязан к пройденному пути: цикл = 2 шага. */
+	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BobStride = 72.f;
 
 	/** Базовые и «панические» значения поля зрения. */
 	UPROPERTY(EditAnywhere, Category = "Kvartira|Camera") float BaseFov = 88.f;
@@ -148,6 +149,8 @@ private:
 	AKvPlayerController* KvController = nullptr;
 
 	float BobPhase = 0.f;
+	/** Огибающая покачивания: плавный вход/выход, без щелчка на остановке. */
+	float BobEnv = 0.f;
 	float BreathPhase = 0.f;
 	float BreathOffsetZ = 0.f;
 	float BaseCameraZ = 77.f;
