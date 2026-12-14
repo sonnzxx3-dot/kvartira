@@ -305,14 +305,27 @@ void AKvHud::DrawPause()
 
 	DrawCentered(TEXT("ПАУЗА"), Top, FLinearColor(0.94f, 0.90f, 0.80f, PA), FontBig, 1.8f);
 
+	// Строка M показывает СОСТОЯНИЕ, а не просто «звук»: в паузе игрок
+	// нажимает M и должен видеть, что оно переключилось. Тост на паузе
+	// не рисуется (DrawPause — отдельный экран), поэтому статус живёт
+	// прямо здесь.
+	FString SoundLine = TEXT("M — звук");
+	if (UKvHorrorSubsystem* HS = GetWorld() ? GetWorld()->GetSubsystem<UKvHorrorSubsystem>() : nullptr)
+	{
+		SoundLine = HS->IsMuted() ? TEXT("M — звук выключен") : TEXT("M — звук включён");
+	}
+
 	// Управление: игрок не всегда помнит, что нажимал
-	static const TCHAR* Lines[] = {
+	static const TCHAR* LinesStatic[] = {
 		TEXT("W A S D — идти"),
 		TEXT("Мышь — смотреть"),
 		TEXT("E — взаимодействовать"),
 		TEXT("Shift — бег"),
 		TEXT("J — записи"),
-		TEXT("M — звук"),
+	};
+	const TCHAR* Lines[] = {
+		LinesStatic[0], LinesStatic[1], LinesStatic[2], LinesStatic[3], LinesStatic[4],
+		*SoundLine,
 		TEXT("Esc — продолжить"),
 	};
 	float Y = Top + 80.f;
