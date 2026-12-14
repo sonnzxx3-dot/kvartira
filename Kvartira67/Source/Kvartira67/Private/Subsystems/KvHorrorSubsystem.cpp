@@ -393,7 +393,7 @@ void UKvHorrorSubsystem::RegisterFootstep(float Strength)
 	if (!Cue) return;
 
 	// шаги — не громкие: они должны пугать тишиной, а не громкостью
-	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, PC->GetPawn() ? PC->GetPawn()->GetActorLocation() : FVector::ZeroVector,
+	PlaySfxAt(Cue, PC->GetPawn() ? PC->GetPawn()->GetActorLocation() : FVector::ZeroVector,
 		0.12f + Fear * 0.10f, FMath::FRandRange(0.94f, 1.06f));
 }
 
@@ -433,7 +433,7 @@ void UKvHorrorSubsystem::PlayKnock(const FVector& At, int32 Count, float Force)
 			if (!GetWorld()) return;
 			if (USoundBase* C = GetKnockSound())
 			{
-				UGameplayStatics::PlaySoundAtLocation(GetWorld(), C, At, Volume, FMath::FRandRange(0.97f, 1.03f));
+				PlaySfxAt(C, At, Volume, FMath::FRandRange(0.97f, 1.03f));
 			}
 			SetFear(FMath::Min(1.f, Fear + 0.12f));
 		}, Delay, false);
@@ -444,14 +444,14 @@ void UKvHorrorSubsystem::PlayDoorSwing(const FVector& At, bool bSlam)
 {
 	USoundBase* Cue = DoorSwingCue ? DoorSwingCue : GetCreakSound();
 	if (!Cue || !GetWorld()) return;
-	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, bSlam ? 0.8f : 0.45f, FMath::FRandRange(0.92f, 1.05f));
+	PlaySfxAt(Cue, At, bSlam ? 0.8f : 0.45f, FMath::FRandRange(0.92f, 1.05f));
 }
 
 void UKvHorrorSubsystem::PlayDoorRattle(const FVector& At)
 {
 	USoundBase* Cue = DoorRattleCue ? DoorRattleCue : GetKnockSound();
 	if (!Cue || !GetWorld()) return;
-	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, 0.55f, FMath::FRandRange(0.95f, 1.05f));
+	PlaySfxAt(Cue, At, 0.55f, FMath::FRandRange(0.95f, 1.05f));
 	SetFear(FMath::Min(1.f, Fear + 0.06f));
 }
 
@@ -463,14 +463,14 @@ void UKvHorrorSubsystem::PlayDoorCreakTick(const FVector& At, float DeltaSeconds
 
 	USoundBase* Cue = GetCreakSound();
 	if (!Cue || !GetWorld()) return;
-	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, 0.18f, FMath::FRandRange(0.9f, 1.1f));
+	PlaySfxAt(Cue, At, 0.18f, FMath::FRandRange(0.9f, 1.1f));
 }
 
 void UKvHorrorSubsystem::PlayStinger()
 {
 	USoundBase* Stinger = GetStingerSound();
 	if (!Stinger || !GetWorld()) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), Stinger, 0.9f, FMath::FRandRange(0.96f, 1.04f));
+	PlaySfx2D(Stinger, 0.9f, FMath::FRandRange(0.96f, 1.04f));
 	SetFear(1.f);
 
 	// ТРЯСКА. Раньше здесь стояло «if (FearShake) PC->ClientStartCameraShake(...)»,
@@ -509,14 +509,14 @@ void UKvHorrorSubsystem::PlayWhisper(float Intensity)
 			: FVector::ZeroVector)
 		: WhisperFrom;
 
-	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Cue, At, 0.42f * Intensity, FMath::FRandRange(0.9f, 1.1f));
+	PlaySfxAt(Cue, At, 0.42f * Intensity, FMath::FRandRange(0.9f, 1.1f));
 }
 
 void UKvHorrorSubsystem::PlayClockTick()
 {
 	USoundBase* Tick = GetClockSound();
 	if (!Tick || !GetWorld()) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), Tick, 0.30f, FMath::FRandRange(0.99f, 1.01f));
+	PlaySfx2D(Tick, 0.30f, FMath::FRandRange(0.99f, 1.01f));
 }
 
 void UKvHorrorSubsystem::PlayBreath()
@@ -524,7 +524,7 @@ void UKvHorrorSubsystem::PlayBreath()
 	if (!GetWorld()) return;
 	USoundBase* Cue = BreathCue ? BreathCue : MakeProceduralSound(7);
 	if (!Cue) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), Cue, 0.25f, FMath::FRandRange(0.95f, 1.05f));
+	PlaySfx2D(Cue, 0.25f, FMath::FRandRange(0.95f, 1.05f));
 }
 
 void UKvHorrorSubsystem::PlayChildHum()
@@ -534,7 +534,7 @@ void UKvHorrorSubsystem::PlayChildHum()
 	if (!GetWorld()) return;
 	USoundBase* Cue = ChildHumCue ? ChildHumCue : MakeProceduralSound(6);
 	if (!Cue) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), Cue, 0.30f, 0.98f);
+	PlaySfx2D(Cue, 0.30f, 0.98f);
 }
 
 void UKvHorrorSubsystem::PlayPeepholeOn()
@@ -542,7 +542,7 @@ void UKvHorrorSubsystem::PlayPeepholeOn()
 	if (!GetWorld()) return;
 	USoundBase* Cue = PeepholeCue ? PeepholeCue : GetCreakSound();
 	if (!Cue) return;
-	UGameplayStatics::PlaySound2D(GetWorld(), Cue, 0.5f);
+	PlaySfx2D(Cue, 0.5f);
 }
 
 void UKvHorrorSubsystem::UnfreezeBreathing()
@@ -601,7 +601,7 @@ void UKvHorrorSubsystem::PlayLightsOut(const FVector& At)
 	// «из точки», он сразу везде, потому что гаснет весь дом.
 	if (USoundBase* Click = MakeProceduralSound(11))
 	{
-		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Click, At, 0.75f, 1.f);
+		PlaySfxAt(Click, At, 0.75f, 1.f);
 	}
 	// Вздох чуть позже щелчка: сначала контакт, потом темнота.
 	// Таймер — ПОЛЕМ, не локальной переменной. Локальный FTimerHandle
@@ -615,7 +615,7 @@ void UKvHorrorSubsystem::PlayLightsOut(const FVector& At)
 			if (!GetWorld()) return;
 			if (USoundBase* S = MakeProceduralSound(12))
 			{
-				UGameplayStatics::PlaySound2D(GetWorld(), S, 0.55f);
+				PlaySfx2D(S, 0.55f);
 			}
 		}, 0.06f, false);
 	}
@@ -626,7 +626,7 @@ void UKvHorrorSubsystem::PlaySwitchClick(const FVector& At)
 	if (!GetWorld()) return;
 	if (USoundBase* Click = MakeProceduralSound(11))
 	{
-		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Click, At, 0.75f, 1.f);
+		PlaySfxAt(Click, At, 0.75f, 1.f);
 	}
 }
 
@@ -635,7 +635,7 @@ void UKvHorrorSubsystem::PlayPaperRustle(const FVector& At)
 	if (!GetWorld()) return;
 	if (USoundBase* Rustle = MakeProceduralSound(13))
 	{
-		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Rustle, At, 0.5f, FMath::FRandRange(0.96f, 1.05f));
+		PlaySfxAt(Rustle, At, 0.5f, FMath::FRandRange(0.96f, 1.05f));
 	}
 }
 
@@ -644,7 +644,7 @@ void UKvHorrorSubsystem::PlayJournalOpen()
 	if (!GetWorld()) return;
 	if (USoundBase* S = MakeProceduralSound(14))
 	{
-		UGameplayStatics::PlaySound2D(GetWorld(), S, 0.35f);
+		PlaySfx2D(S, 0.35f);
 	}
 }
 
@@ -653,7 +653,7 @@ void UKvHorrorSubsystem::PlayBodyFall(const FVector& At)
 	if (!GetWorld()) return;
 	if (USoundBase* Fall = MakeProceduralSound(15))
 	{
-		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Fall, At, 0.55f, 1.f);
+		PlaySfxAt(Fall, At, 0.55f, 1.f);
 	}
 }
 
@@ -662,8 +662,20 @@ void UKvHorrorSubsystem::PlayEndingTone()
 	if (!GetWorld()) return;
 	if (USoundBase* Tone = MakeProceduralSound(16))
 	{
-		UGameplayStatics::PlaySound2D(GetWorld(), Tone, 0.42f);
+		PlaySfx2D(Tone, 0.42f);
 	}
+}
+
+void UKvHorrorSubsystem::PlaySfx2D(USoundBase* Sound, float Volume, float Pitch)
+{
+	if (bMuted || !Sound || !GetWorld()) return;
+	UGameplayStatics::PlaySound2D(GetWorld(), Sound, Volume, Pitch);
+}
+
+void UKvHorrorSubsystem::PlaySfxAt(USoundBase* Sound, const FVector& At, float Volume, float Pitch)
+{
+	if (bMuted || !Sound || !GetWorld()) return;
+	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Sound, At, Volume, Pitch);
 }
 
 void UKvHorrorSubsystem::UpdateMix()
