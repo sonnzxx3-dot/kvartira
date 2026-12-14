@@ -449,6 +449,18 @@ void UKvStorySubsystem::UpdateMirrorMaterial()
 	const FLinearColor C = FMath::Lerp(Cold, Deep, MirrorDread);
 	MID->SetVectorParameterValue(FName("Color"), C);
 	MID->SetVectorParameterValue(FName("BaseColor"), C);
+
+	// ЗЕРКАЛО ЦЕЛОЕ — ОТРАЖАЕТ. ЗЕРКАЛО СБИТОЕ — МУТНЕЕТ.
+	// До записки стекло холодное и гладкое (Roughness 0.07): в нём
+	// видно комнату, и это обычное зеркало. По мере нарастания
+	// MirrorDread шероховатость растёт до 0.85 — отражение расплывается
+	// в тёмное пятно. Это не просто «стало темнее»: именно отражение
+	// перестаёт быть отражающим, а это ровно то, чего ждёт игрок у
+	// зеркала, в котором «стоит не ты». Металличность при этом почти
+	// не трогаем — иначе поверхность начала бы светиться серым.
+	const float Rough = FMath::Lerp(0.07f, 0.85f, MirrorDread);
+	MID->SetScalarParameterValue(FName("Roughness"), Rough);
+	MID->SetScalarParameterValue(FName("Metallic"), FMath::Lerp(0.92f, 0.35f, MirrorDread));
 }
 
 bool UKvStorySubsystem::IsLookingAtBedroomMirror(const FVector& EyeLocation, const FVector& EyeForward) const

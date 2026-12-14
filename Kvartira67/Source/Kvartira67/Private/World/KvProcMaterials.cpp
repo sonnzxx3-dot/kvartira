@@ -139,6 +139,20 @@ UMaterial* UKvProcMaterials::MakeBaseMaterial()
 	Rough->MaterialExpressionEditorX = -600;
 	Rough->MaterialExpressionEditorY = 360;
 
+	// МЕТАЛЛИЧНОСТЬ — ПАРАМЕТР.
+	// Без неё зеркало физически не могло быть зеркалом: в базовом
+	// материале был только Roughness, а Metallic оставался нулём для
+	// всего. При Roughness 0.92 (как у обоев) даже идеально гладкая
+	// поверхность отражала бы только блик лампы. Низкая Roughness
+	// плюс Metallic дают Lumen настоящее отражение комнаты: у стены в
+	// спальне появляется стекло, в котором видно то, что за спиной.
+	// Именно от этого зависит центральная сцена игры.
+	UMaterialExpressionScalarParameter* Metal = NewObject<UMaterialExpressionScalarParameter>(Mat);
+	Metal->ParameterName = TEXT("Metallic");
+	Metal->DefaultValue = 0.f;
+	Metal->MaterialExpressionEditorX = -600;
+	Metal->MaterialExpressionEditorY = 520;
+
 	UMaterialExpressionMultiply* Mul = NewObject<UMaterialExpressionMultiply>(Mat);
 	Mul->MaterialExpressionEditorX = -250;
 
@@ -149,12 +163,14 @@ UMaterial* UKvProcMaterials::MakeBaseMaterial()
 	Ed->ExpressionCollection.AddExpression(Tex);
 	Ed->ExpressionCollection.AddExpression(Tint);
 	Ed->ExpressionCollection.AddExpression(Rough);
+	Ed->ExpressionCollection.AddExpression(Metal);
 	Ed->ExpressionCollection.AddExpression(Mul);
 
 	Mul->A.Connect(0, Tex);
 	Mul->B.Connect(0, Tint);
 	Ed->BaseColor.Connect(0, Mul);
 	Ed->Roughness.Connect(0, Rough);
+	Ed->Metallic.Connect(0, Metal);
 
 	Mat->PostEditChange();
 
@@ -374,6 +390,18 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EKvPalette Palette)
 
 	MID->SetVectorParameterValue(FName("Color"), Tint);
 	MID->SetVectorParameterValue(FName("BaseColor"), Tint);
+
+	// ЗЕРКАЛО — ГЛАДКОЕ И МЕТАЛЛИЧНОЕ, ВСЁ ОСТАЛЬНОЕ — НЕТ.
+	// У M_KvBase и у BasicShapeMaterial параметр Roughness есть, у
+	// BasicShapeMaterial ещё и Roughness работает. Metallic есть только
+	// у своего материала (в редакторе); в билде строка уйдёт в пустоту,
+	// но там зеркало всё равно останется низкошероховатым — это уже
+	// даёт блик и отражение Lumen.
+	if (Palette == EKvPalette::Mirror)
+	{
+		MID->SetScalarParameterValue(FName("Roughness"), 0.07f);
+		MID->SetScalarParameterValue(FName("Metallic"), 0.92f);
+	}
 
 	// Процедурная текстура: обои, паркет, линолеум, плитка, бетон.
 	// Имена с суффиксом Color: Base/Dark/Light затеняли бы UMaterialInterface* Base
