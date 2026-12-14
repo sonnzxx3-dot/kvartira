@@ -305,7 +305,15 @@ void UKvHorrorSubsystem::RegisterFootstep(float Strength)
 {
 	FootstepBudget -= Strength;
 	if (FootstepBudget > 0.f) return;
-	FootstepBudget = FMath::Lerp(0.62f, 0.30f, Fear);
+	// БЮДЖЕТ ШАГА — ИЗ ФИЗИКИ, А НЕ НА ГЛАЗ.
+	// При ходьбе 160 см/с шаг должен звучать примерно раз в 0.45 с
+	// (72 см на шаг, 2.2 шага в секунду). Стояло 0.62 — это 100 см на
+	// шаг при скорости обычного бега: ноги визуально «плыли», а звук
+	// отставал от корпуса. На спринте 300 см/с бюджет 0.30 давал
+	// 105 см на шаг, что для бега тоже редко (норма 110-130).
+	//
+	// Fear сокращает шаг ещё сильнее: в панике человек семенит.
+	FootstepBudget = FMath::Lerp(0.45f, 0.27f, Fear);
 
 	if (!GetWorld()) return;
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
