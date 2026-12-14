@@ -890,7 +890,19 @@ void UKvStorySubsystem::SetCurrentChapter(EKvChapter NewChapter)
 
 void UKvStorySubsystem::ToggleJournal()
 {
-	SetJournalOpen(!bJournalOpen);
+	const bool bWillOpen = !bJournalOpen;
+	SetJournalOpen(bWillOpen);
+
+	// Звук только на открытие. На закрытии он был бы лишним шумом:
+	// игрок уже прочитал, что хотел, и убирает панель — щёлкать
+	// в этот момент нечего.
+	if (bWillOpen)
+	{
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			HS->PlayJournalOpen();
+		}
+	}
 }
 
 void UKvStorySubsystem::SetJournalOpen(bool bOpen)

@@ -65,6 +65,9 @@ public:
 	/** Шелест бумаги: записка на зеркале. */
 	UFUNCTION(BlueprintCallable) void PlayPaperRustle(const FVector& At);
 
+	/** Тихий шорох раскрываемого журнала. 2D: это интерфейс, не мир. */
+	UFUNCTION(BlueprintCallable) void PlayJournalOpen();
+
 	UFUNCTION(BlueprintCallable) void ToggleMute();
 
 	/**
