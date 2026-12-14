@@ -67,6 +67,8 @@ private:
 	TWeakObjectPtr<AKvCharacter> CachedCharacter;
 	bool bEndingReached = false;
 	float FocusTimer = 0.f;
+	/** Выдох под титром после «Пройти снова» (после проявления из черноты). */
+	FTimerHandle RestartChapterSfxHandle;
 	AActor* FocusedActor = nullptr;
 	TScriptInterface<IKvInteractable> FocusedInteractable;
 	TWeakObjectPtr<AActor> FocusedWeak;

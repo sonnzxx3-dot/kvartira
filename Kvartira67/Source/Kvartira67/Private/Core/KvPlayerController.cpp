@@ -16,6 +16,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
 
 AKvPlayerController::AKvPlayerController()
 {
@@ -442,6 +443,23 @@ void AKvPlayerController::StartOver()
 	if (AKvHud* H = GetKvHud())
 	{
 		H->ShowChapterCard(FText::FromString(TEXT("До полуночи")), 6.f);
+	}
+
+	// Тот же выдох, что и в первой игре. Экран сейчас идёт из черноты
+	// (RestartStartFade), поэтому звук ставим через 1.0 с — когда титр
+	// уже виден, а не в темноте.
+	if (UWorld* GW = GetWorld())
+	{
+		GW->GetTimerManager().ClearTimer(RestartChapterSfxHandle);
+		GW->GetTimerManager().SetTimer(RestartChapterSfxHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			UWorld* W2 = GetWorld();
+			if (!W2) return;
+			if (UKvHorrorSubsystem* HS = W2->GetSubsystem<UKvHorrorSubsystem>())
+			{
+				HS->PlayChapterBreathe();
+			}
+		}), 1.0f, false);
 	}
 }
 
