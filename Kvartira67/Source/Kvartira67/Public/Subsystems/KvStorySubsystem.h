@@ -68,6 +68,14 @@ public:
 	/** Часы: минуты от полуночи (0..~1500). 23:47 = 1427. */
 	UFUNCTION(BlueprintCallable) void SetClock(int32 Minutes, bool bJitter = false);
 	UFUNCTION(BlueprintCallable) int32 GetClockMinutes() const { return ClockMinutes; }
+
+	/**
+	 * Насколько зеркало «не в порядке», 0..1.
+	 * Растёт от страха и от того, прочитана ли записка; до ритуала
+	 * держится низко, чтобы в спокойной спальне зеркало было просто
+	 * зеркалом.
+	 */
+	UFUNCTION(BlueprintCallable) float GetMirrorDread() const { return MirrorDread; }
 	UFUNCTION(BlueprintCallable) FText GetClockText() const;
 
 	UFUNCTION(BlueprintCallable) void ShowSubtitle(const FText& Text, float Duration = 4.6f, bool bItalic = false);
@@ -112,6 +120,13 @@ public:
 
 	/** Листок записки, который появляется на зеркале после глазка. */
 	UPROPERTY() TWeakObjectPtr<AActor> NoteActor;
+	/**
+	 * Зеркало в спальне. До ритуала это просто тёмный прямоугольник на
+	 * стене: игрок смотрит в него и ничего не чувствует. Теперь оно
+	 * реагирует на происходящее — темнеет и дрожит по мере приближения
+	 * развязки, а в кульминации вспыхивает холодным светом.
+	 */
+	UPROPERTY() TWeakObjectPtr<AActor> MirrorActor;
 
 	/** Ссылка на HUD/игрока, чтобы не искать каждый кадр. */
 	UPROPERTY() TWeakObjectPtr<AKvCharacter> PlayerCharacter;
@@ -138,6 +153,12 @@ protected:
 	void SpawnNoteOnMirror();
 
 	bool IsLookingAtBedroomMirror(const FVector& EyeLocation, const FVector& EyeForward) const;
+
+	/** Ищет зеркало спальни и ведёт MirrorDread по сюжету. */
+	void TickMirror(float DeltaSeconds);
+
+	/** Перекрашивает зеркало по MirrorDread: от стекла к чёрной воде. */
+	void UpdateMirrorMaterial();
 
 	FTransform StairwellSpawn() const;
 
@@ -174,6 +195,11 @@ private:
 	FTimerHandle DoorGapTimer;       // свет в щели под входной дверью гаснет
 	FTimerHandle EndingDelayTimer;   // карточка концовки
 	FTimerHandle FigureHideTimer;    // фигура в коридоре исчезает
+
+	/** Текущее «неблагополучие» зеркала, сглаженное 0..1. */
+	float MirrorDread = 0.f;
+	/** Кэш компонента зеркала: искать его каждый кадр незачем. */
+	TWeakObjectPtr<class UMeshComponent> MirrorMesh;
 
 	/** Лампа в щели под входной дверью. Создаётся лениво, при первом
 	 *  ненулевом Alpha: до этого в подъезде темно и свет не нужен. */
