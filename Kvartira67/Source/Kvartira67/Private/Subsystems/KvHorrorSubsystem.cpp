@@ -553,6 +553,15 @@ void UKvHorrorSubsystem::PlayLightsOut(const FVector& At)
 	}
 }
 
+void UKvHorrorSubsystem::PlaySwitchClick(const FVector& At)
+{
+	if (!GetWorld()) return;
+	if (USoundBase* Click = MakeProceduralSound(11))
+	{
+		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Click, At, 0.75f, 1.f);
+	}
+}
+
 void UKvHorrorSubsystem::UpdateMix()
 {
 	if (bMuted) return;

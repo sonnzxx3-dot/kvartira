@@ -634,6 +634,13 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 		if (bLightsOff)
 		{
 			ShowSubtitle(FText::FromString(TEXT("Щелчок сухой и мёртвый. Свет не вернётся. Смотри в зеркало.")), 4.0f);
+			// Текст говорит «щелчок», а щелчка не было: поводок выключателя
+			// щёлкал только на первое погасание. Игрок нажимает — тишина,
+			// и реплика про щелчок висит на пустом месте.
+			if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+			{
+				if (Who) HS->PlaySwitchClick(Who->GetActorLocation());
+			}
 		}
 		else
 		{
