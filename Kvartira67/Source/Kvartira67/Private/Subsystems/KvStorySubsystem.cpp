@@ -1117,6 +1117,19 @@ void UKvStorySubsystem::DoLightsOff()
 	if (bLightsOff) return;
 	bLightsOff = true;
 
+	// ГЛАВА «ЗЕРКАЛО» НАЧИНАЕТСЯ ЗДЕСЬ.
+	//
+	// Раньше SetCurrentChapter(Mirror) стоял в TriggerRitual — а он
+	// в ТОМ ЖЕ КАДРЕ вызывает ChooseEndingAndFinish, который ставит
+	// Finale. То есть Mirror перезаписывался на Finale ещё до первого
+	// кадра: карточка «Глава четвёртая / Зеркало» не показывалась
+	// никогда, а выдох главы (HandleChapterChanged) звучал дважды
+	// подряд — под Зеркало и через миллисекунды под 23:67.
+	//
+	// Настоящее начало этого акта — свет гаснет. С этого момента
+	// остаётся один шаг: закрыть дверь и смотреть в зеркало.
+	SetCurrentChapter(EKvChapter::Mirror);
+
 	// темнота должна быть темнотой: гасим тёплые лампы, оставляя лунный свет
 	if (UWorld* W = GetWorld())
 	{
@@ -1188,7 +1201,9 @@ void UKvStorySubsystem::TriggerRitual()
 {
 	if (bRitualDone) return;
 	bRitualDone = true;
-	SetCurrentChapter(EKvChapter::Mirror);
+	// Глава Mirror уже поставлена в DoLightsOff (см. комментарий там).
+	// Здесь её ставить нельзя: ChooseEndingAndFinish ниже в этом же кадре
+	// переводит в Finale, и Mirror не успел бы показаться ни на кадр.
 	ShowSubtitle(FText::FromString(TEXT("В зеркале стоит не ты.")), 4.0f);
 
 	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
