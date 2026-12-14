@@ -794,7 +794,15 @@ void UKvHorrorSubsystem::ToggleMute()
 	bMuted = !bMuted;
 	if (bMuted)
 	{
+		// ГУЛ ДОМА ТОЖЕ. Он постоянный компонент, а не разовый вызов,
+		// и в списке его не было: UpdateMix при мьюте выходит первой
+		// же строкой, поэтому громкость гула замирала на последнем
+		// значении и он звучал дальше — тише сердца, но звучал.
+		// То есть «выключить звук» выключало не всё равно.
+		if (AmbientComp) AmbientComp->SetVolumeMultiplier(0.f);
 		if (HeartComp) HeartComp->SetVolumeMultiplier(0.f);
 		if (BreathComp) BreathComp->SetVolumeMultiplier(0.f);
 	}
+	// При снятии мьюта громкости вернёт ближайший тик UpdateMix:
+	// он снова выставляет и гул, и сердце, и дыхание.
 }
