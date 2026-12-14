@@ -49,6 +49,7 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	case 14: Duration = 0.18f; break; // журнал: короткий шорох панели
 	case 15: Duration = 0.70f; break; // тело оседает на пол
 	case 16: Duration = 4.20f; break; // финальный тон под карточкой концовки
+	case 17: Duration = 1.60f; break; // тихий выдох под титром главы
 	default: break;
 	}
 
@@ -197,6 +198,25 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 				const float Click = Rnd.FRandRange(-1.f, 1.f);
 				const float Body = FMath::Sin(2.f * PI * 1400.f * T) * 0.5f;
 				Sample = (Click * 0.7f + Body) * Env;
+			}
+			break;
+
+		case 17: // ВЫДОХ ПОД ТИТРОМ ГЛАВЫ.
+			// Титр главы — самый «дорогой» визуальный момент в игре:
+			// медленное проявление, тонкая линия, подъём на пару пикселей.
+			// И он появлялся в полной тишине, то есть читался как
+			// надпись поверх кадра, а не как заставка. Короткий низкий
+			// выдох (как будто дом переводит дух между главами) ставит
+			// точку в конце сцены и отделяет её от следующей.
+			{
+				const float Env = FMath::Sin(PI * FMath::Clamp(U, 0.f, 1.f));
+				const float Fall = FMath::Pow(FMath::Clamp(U * 1.1f, 0.f, 1.f), 1.4f);
+				const float F1 = FMath::Lerp(96.f, 58.f, Fall);
+				const float F2 = FMath::Lerp(144.f, 87.f, Fall);
+				const float Air = Rnd.FRandRange(-1.f, 1.f) * 0.10f * (1.f - Fall);
+				Sample = (FMath::Sin(2.f * PI * F1 * T) * 0.40f
+					+ FMath::Sin(2.f * PI * F2 * T) * 0.14f
+					+ Air) * Env;
 			}
 			break;
 
@@ -663,6 +683,14 @@ void UKvHorrorSubsystem::PlayEndingTone()
 	if (USoundBase* Tone = MakeProceduralSound(16))
 	{
 		PlaySfx2D(Tone, 0.42f);
+	}
+}
+
+void UKvHorrorSubsystem::PlayChapterBreathe()
+{
+	if (USoundBase* Sigh = MakeProceduralSound(17))
+	{
+		PlaySfx2D(Sigh, 0.30f);
 	}
 }
 
