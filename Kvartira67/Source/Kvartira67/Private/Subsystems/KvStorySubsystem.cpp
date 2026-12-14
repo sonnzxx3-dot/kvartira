@@ -7,9 +7,13 @@
 #include "World/KvRoomVolume.h"
 #include "World/KvProcMaterials.h"
 #include "World/KvDoorActor.h"
+#include "Interaction/KvInteractableActor.h"
 #include "World/KvAtmosphere.h"
 #include "World/KvFlickerLight.h"
 #include "Components/PointLightComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Components/MeshComponent.h"
 // GetScaledBoxExtent у комнаты: тип UBoxComponent объявлен вперёд в
 // заголовке, а вызываем мы его метод — нужен полный тип.
 #include "Components/BoxComponent.h"
@@ -178,6 +182,9 @@ void UKvStorySubsystem::TickStory(float DeltaSeconds, const FVector& PlayerLocat
 	TickClock(DeltaSeconds);
 	TickZoneTriggers(DeltaSeconds, PlayerLocation, EyeLocation, EyeForward);
 	TickRitual(DeltaSeconds, EyeLocation, EyeForward);
+	TickMirror(DeltaSeconds);
+
+
 
 	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
 	{
@@ -315,6 +322,95 @@ void UKvStorySubsystem::TickRitual(float DeltaSeconds, const FVector& EyeLocatio
 			TriggerRitual();
 		}
 	}
+}
+
+void UKvStorySubsystem::TickMirror(float DeltaSeconds)
+{
+	// Зеркало ищем один раз. StoryTag проставляется билдером квартиры
+	// ещё до старта истории, поэтому здесь оно уже есть.
+	if (!MirrorActor.IsValid())
+	{
+		if (!GetWorld()) return;
+		// ИЩЕМ ПО StoryTag, А НЕ ПО ИМЕНИ.
+		// Имя актора ставится через SetActorLabel под #if WITH_EDITOR —
+		// в собранной игре его нет вообще. Тег KV_Mirror тоже не
+		// проставляется: Prop() пишет только StoryTag. Такой поиск
+		// работал бы в редакторе и молча не находил ничего в билде.
+		for (TActorIterator<AKvInteractableActor> It(GetWorld()); It; ++It)
+		{
+			AKvInteractableActor* A = *It;
+			if (A && A->StoryTag == TEXT("mirror_bed"))
+			{
+				MirrorActor = A;
+				break;
+			}
+		}
+		if (!MirrorActor.IsValid()) return;
+	}
+
+	// Насколько зеркало «не в порядке»:
+	// до записки оно остаётся собой — иначе в спокойной спальне уже
+	// что-то не так, и нарастание пропадает.
+	float Target = 0.f;
+	if (bNoteRead)
+	{
+		// Записка прочитана: стекло начинает темнеть.
+		float H = 0.f;
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			H = FMath::Clamp(HS->GetFear(), 0.f, 1.f);
+		}
+		Target = FMath::Clamp(0.25f + H * 0.55f, 0.f, 0.85f);
+	}
+	if (bLightsOff)
+	{
+		// Свет погас: в темноте зеркало чернеет до предела.
+		Target = 1.f;
+	}
+	if (bRitualDone)
+	{
+		Target = 1.f;
+	}
+
+	MirrorDread = FMath::FInterpTo(MirrorDread, Target, DeltaSeconds, 1.2f);
+	UpdateMirrorMaterial();
+}
+
+void UKvStorySubsystem::UpdateMirrorMaterial()
+{
+	if (!MirrorActor.IsValid()) return;
+
+	// Компонент ищем один раз: обход компонентов актора каждый кадр —
+	// это лишняя работа в кадре, где и без того хватает.
+	UMeshComponent* Mesh = MirrorMesh.Get();
+	if (!Mesh)
+	{
+		Mesh = MirrorActor->FindComponentByClass<UMeshComponent>();
+		if (!Mesh) return;
+		MirrorMesh = Mesh;
+	}
+
+	UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
+	if (!MID)
+	{
+		// Материал общий на всю палитру — превращать его в MID здесь
+		// нельзя: потемнеет и вешалка в коридоре, и ванное стекло.
+		// Создаём СВОЮ копию только для зеркала.
+		if (UMaterialInterface* Base = Mesh->GetMaterial(0))
+		{
+			MID = UMaterialInstanceDynamic::Create(Base, this);
+			if (MID) Mesh->SetMaterial(0, MID);
+		}
+	}
+	if (!MID) return;
+
+	// От холодного стекла (0.10, 0.12, 0.14) к чёрной воде, в которую
+	// не видно ничего, кроме собственного отражения-дыры.
+	const FLinearColor Cold(0.10f, 0.12f, 0.14f);
+	const FLinearColor Deep(0.020f, 0.022f, 0.026f);
+	const FLinearColor C = FMath::Lerp(Cold, Deep, MirrorDread);
+	MID->SetVectorParameterValue(FName("Color"), C);
+	MID->SetVectorParameterValue(FName("BaseColor"), C);
 }
 
 bool UKvStorySubsystem::IsLookingAtBedroomMirror(const FVector& EyeLocation, const FVector& EyeForward) const
