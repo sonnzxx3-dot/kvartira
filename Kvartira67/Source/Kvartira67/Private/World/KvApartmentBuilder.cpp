@@ -523,7 +523,6 @@ void AKvApartmentBuilder::BuildApartment()
 
 		// --- коридор: вешалка, зеркало-подставка, комод
 		Box(TEXT("HallConsole"), FVector(0.42f, 8.2f, 0.40f), FVector(0.55f, 1.2f, 0.80f), Wood);
-		Box(TEXT("HallMirror"),  FVector(0.20f, 8.2f, 1.55f), FVector(0.06f, 0.75f, 1.10f), Fabric);
 		Box(TEXT("CoatRack"),    FVector(1.75f, 5.05f, 0.9f), FVector(0.12f, 0.12f, 1.8f), Wood);
 		Box(TEXT("CoatRack_Base"),FVector(1.75f, 5.05f, 0.02f), FVector(0.5f, 0.5f, 0.04f), Wood);
 
@@ -534,7 +533,6 @@ void AKvApartmentBuilder::BuildApartment()
 
 		// Ванная была почти пустой: ванна, раковина, унитаз — и всё. Добавляем
 		// то, обо что спотыкается взгляд в реальной ванной.
-		Box(TEXT("BathMirror"),    FVector(-2.48f, 7.20f, 1.45f), FVector(0.04f, 0.45f, 0.55f), Soft);
 		Box(TEXT("BathTowelRail"), FVector(-2.46f, 8.30f, 1.35f), FVector(0.04f, 0.62f, 0.05f), Wood);
 		Box(TEXT("BathTowel"),     FVector(-2.44f, 8.45f, 1.10f), FVector(0.03f, 0.34f, 0.46f), Fabric);
 		Box(TEXT("BathShelf"),     FVector(-2.30f, 9.20f, 1.60f), FVector(0.28f, 0.60f, 0.04f), Wood);
@@ -578,6 +576,16 @@ void AKvApartmentBuilder::BuildApartment()
 		// Зеркало — на ГЛУХОЙ части стены (окно спальни занимает Y 11.0..12.4).
 	// Раньше оно висело на Y=11.90, ровно посреди окна: стекло в стекле.
 	Prop(TEXT("KV_Mirror"), FVector(6.09f, 10.30f, 1.55f), TEXT("mirror_bed"),   TEXT("Посмотреть в зеркало"));
+	// Второе и третье зеркала: в веб-прототипе их было три, и обработчик
+	// сюжета на mirror_hall / mirror_bath написан — но самих зеркал никто
+	// не строил: в квартире стояли два серых куба из «ткани». Обработчик
+	// был мёртвой веткой, а обещание «в зеркале видно кого-то за спиной»
+	// сработать не могло.
+	// Коридор: консоль у стены X=0 (Y≈8.2), зеркало над ней, лицом в +X.
+	// Стена X=0 — толщиной 16 см, середина на X=0, значит лицо на 0.09.
+	Prop(TEXT("KV_MirrorHall"), FVector(0.09f, 8.20f, 1.55f), TEXT("mirror_hall"), TEXT("Посмотреть в зеркало"));
+	// Ванная: стена X=-2.6, раковина на (-2.25, 7.2); зеркало над ней, лицом в +X.
+	Prop(TEXT("KV_MirrorBath"), FVector(-2.51f, 7.20f, 1.45f), TEXT("mirror_bath"), TEXT("Посмотреть в зеркало"));
 	Prop(TEXT("KV_Switch"), FVector(1.89f, 12.30f, 1.30f), TEXT("switch"),        TEXT("Выключатель"));
 
 	// Проёмы: зал 0.55..1.45 по X (стена вдоль X) → створка идёт по +X, yaw 90.
