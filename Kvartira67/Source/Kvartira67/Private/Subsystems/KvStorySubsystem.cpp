@@ -127,6 +127,7 @@ void UKvStorySubsystem::ResetStory()
 	// кэш компонента зеркала сбрасываем: после новой игры актор может
 	// оказаться другим, и держать старый указатель незачем
 	MirrorMesh.Reset();
+	MirrorMID.Reset();
 }
 
 void UKvStorySubsystem::StartStory()
@@ -428,16 +429,27 @@ void UKvStorySubsystem::UpdateMirrorMaterial()
 		MirrorMesh = Mesh;
 	}
 
-	UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
+	// СВОЙ МАТЕРИАЛ ДЛЯ ЗЕРКАЛА СПАЛЬНИ — ВСЕГДА.
+	//
+	// Раньше здесь стояло «Cast<UMaterialInstanceDynamic>(GetMaterial(0));
+	// if (!MID) { создать копию }». Но палитровый материал УЖЕ является
+	// MID (его собирает MakeDynamic и кладёт в GCache) — значит Cast
+	// срабатывал всегда, ветка «создать свою копию» была мёртвой, и
+	// зеркало спальни перекрашивало ОБЩИЙ материал палитры Mirror.
+	// Пока зеркало было одно, это было незаметно. С тремя зеркалами
+	// (спальня, коридор, ванная) «портится» сразу всё — а по сюжету
+	// сбивается именно то, в которое смотрят.
+	UMaterialInstanceDynamic* MID = MirrorMID.Get();
 	if (!MID)
 	{
-		// Материал общий на всю палитру — превращать его в MID здесь
-		// нельзя: потемнеет и вешалка в коридоре, и ванное стекло.
-		// Создаём СВОЮ копию только для зеркала.
 		if (UMaterialInterface* Base = Mesh->GetMaterial(0))
 		{
 			MID = UMaterialInstanceDynamic::Create(Base, this);
-			if (MID) Mesh->SetMaterial(0, MID);
+			if (MID)
+			{
+				Mesh->SetMaterial(0, MID);
+				MirrorMID = MID;
+			}
 		}
 	}
 	if (!MID) return;
