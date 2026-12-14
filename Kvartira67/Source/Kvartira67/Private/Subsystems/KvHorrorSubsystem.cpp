@@ -703,7 +703,32 @@ void UKvHorrorSubsystem::PlaySfx2D(USoundBase* Sound, float Volume, float Pitch)
 void UKvHorrorSubsystem::PlaySfxAt(USoundBase* Sound, const FVector& At, float Volume, float Pitch)
 {
 	if (bMuted || !Sound || !GetWorld()) return;
-	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Sound, At, Volume, Pitch);
+
+	// ЗАТУХАНИЕ ПО РАССТОЯНИЮ.
+	// Все звуки мира — стук в дверь, шаги, скрип, выключатель — играли
+	// через PlaySoundAtLocation БЕЗ USoundAttenuation: класс был объявлен
+	// в заголовке и ни разу не использован. То есть стук в дверь
+	// подъезда с другого конца квартиры звучал вплотную к уху, а скрип
+	// двери спальни не слабел при отходе в кухню. Пространство
+	// переставало быть пространством — единственный канал, который
+	// сообщает мозгу «это там, не здесь», был выключен.
+	//
+	// Считаем множитель сами: обратный квадрат в пределах 12 м, с полом
+	// 0.15, чтобы дальний звук не исчезал в ноль совсем (дверь в конце
+	// коридора всё-таки слышна). Так поведение совпадает на всех
+	// платформах и не зависит от ассета аттенюации, которого нет.
+	float DistGain = 1.f;
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (APawn* P = PC->GetPawn())
+		{
+			const float D = FVector::Dist(P->GetActorLocation(), At);
+			// 100 см — «вплотную», за 1200 см — тишина
+			DistGain = FMath::Clamp(1.f / (1.f + FMath::Square(D / 380.f)), 0.15f, 1.f);
+		}
+	}
+
+	UGameplayStatics::PlaySoundAtLocation(GetWorld(), Sound, At, Volume * DistGain, Pitch);
 }
 
 void UKvHorrorSubsystem::UpdateMix()
