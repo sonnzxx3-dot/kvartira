@@ -138,6 +138,14 @@ void AKvCharacter::InteractPressed()
 
 void AKvCharacter::JournalPressed()
 {
+	// Во время финального падения HUD не рисует журнал (панель просто
+	// не попадает в кадр), но ToggleJournal всё равно срабатывал:
+	// переключалось состояние и играл звук панели поверх последней
+	// сцены. Клавиша молчит, если герой уже лежит.
+	// В глазке журнал тоже не рисуется (HUD уходит в маску), но звук
+	// панели срабатывал бы поверх ватной тишины у двери.
+	if (bFrozen || bInPeepholeView) return;
+
 	if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
 	{
 		Story->ToggleJournal();
