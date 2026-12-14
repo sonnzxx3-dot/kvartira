@@ -98,6 +98,8 @@ void UKvStorySubsystem::ResetStory()
 	bPeepholeOpen = false;
 	bPeepholeArrived = false;
 	bHallFigure = false;
+	bHallMirrorSeen = false;
+	bBathMirrorSeen = false;
 	HallInTime = -1.f;
 	PeepholeOpenTime = -1.f;
 	RitualGazeTime = 0.f;
@@ -618,9 +620,54 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 		return;
 	}
 
-	if (StoryTag == TEXT("mirror_hall") || StoryTag == TEXT("mirror_bath"))
+	if (StoryTag == TEXT("mirror_hall"))
 	{
-		ShowSubtitle(FText::FromString(TEXT("Ты видишь себя. И ещё кого-то за спиной.")), 4.2f, true);
+		// Коридорное зеркало — не «ещё одна реплика», а маленький спектакль:
+		// в веб-прототипе оно поднимает страх на 0.3 и на 2.4 с показывает
+		// в стекле фигуру, стоящую у тебя за спиной. Пока зеркала не
+		// существовало, это была мёртвая строка — теперь она играет.
+		if (!bHallMirrorSeen)
+		{
+			bHallMirrorSeen = true;
+			ShowSubtitle(FText::FromString(TEXT("Ты видишь себя. И ещё кого-то за спиной.")), 4.2f, true);
+			if (Creature.IsValid())
+			{
+				// «За спиной»: игрок стоит у стены X=0 лицом в -X, значит
+				// спина к нему — со стороны X=2. Ставим фигуру у той стены,
+				// лицом к игроку же, чтобы она смотрела в спину.
+				Creature->AppearAt(FVector(165.f, 820.f, 0.f), FRotator(0.f, 180.f, 0.f));
+				GetWorld()->GetTimerManager().SetTimer(FigureHideTimer, [this]() { if (Creature.IsValid()) Creature->Vanish(); }, 2.4f, false);
+			}
+			if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+			{
+				HS->SetFear(FMath::Min(1.f, HS->GetFear() + 0.3f));
+			}
+		}
+		else
+		{
+			ShowSubtitle(FText::FromString(TEXT("Ты видишь себя. Только себя.")), 3.4f, true);
+		}
+		return;
+	}
+
+	if (StoryTag == TEXT("mirror_bath"))
+	{
+		// В ванной зеркало отвечает не картинкой, а запахом/теплом: «вода
+		// ещё тёплая». В вебе это +0.2 страха. Здесь — реплика и лёгкий
+		// подъём страха один раз, дальше просто текст.
+		if (!bBathMirrorSeen)
+		{
+			bBathMirrorSeen = true;
+			if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+			{
+				HS->SetFear(FMath::Min(1.f, HS->GetFear() + 0.2f));
+			}
+			ShowSubtitle(FText::FromString(TEXT("Вода в ванной ещё тёплая. Кто-то уходил.")), 4.4f, true);
+		}
+		else
+		{
+			ShowSubtitle(FText::FromString(TEXT("Вода уже остыла.")), 3.2f);
+		}
 		return;
 	}
 

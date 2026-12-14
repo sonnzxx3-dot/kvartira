@@ -177,6 +177,10 @@ private:
 	bool bPeepholeOpen = false;
 	bool bPeepholeArrived = false;
 	bool bHallFigure = false;
+	/// Зеркало в коридоре уже показало фигуру за спиной (жуткий бит — один раз).
+	bool bHallMirrorSeen = false;
+	/// Зеркало в ванной уже отдало свою реплику.
+	bool bBathMirrorSeen = false;
 
 	float HallInTime = -1.f;
 	float PeepholeOpenTime = -1.f;
