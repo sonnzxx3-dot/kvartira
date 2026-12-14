@@ -74,6 +74,9 @@ public:
 	/** Низкий уходящий тон под карточкой концовки. 2D. */
 	UFUNCTION(BlueprintCallable) void PlayEndingTone();
 
+	/** Тихий выдох под титром главы. 2D. */
+	UFUNCTION(BlueprintCallable) void PlayChapterBreathe();
+
 	UFUNCTION(BlueprintCallable) void ToggleMute();
 
 	/**

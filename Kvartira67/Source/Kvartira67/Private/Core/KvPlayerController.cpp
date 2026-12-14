@@ -115,6 +115,17 @@ void AKvPlayerController::HandleChapterChanged(EKvChapter NewChapter, int32 InCl
 	if (!Card.IsEmpty() && NewChapter != EKvChapter::Wake)
 	{
 		H->ShowChapterCard(FText::FromString(Card), 4.2f);
+
+		// Титр главы был беззвучен: самый «дорогой» визуальный момент
+		// игры (медленное проявление, тонкая линия) читался как надпись
+		// поверх кадра. Короткий выдох дома ставит точку в конце главы.
+		if (UWorld* W = GetWorld())
+		{
+			if (UKvHorrorSubsystem* HS = W->GetSubsystem<UKvHorrorSubsystem>())
+			{
+				HS->PlayChapterBreathe();
+			}
+		}
 	}
 }
 
