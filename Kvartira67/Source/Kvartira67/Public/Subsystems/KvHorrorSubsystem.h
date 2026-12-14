@@ -71,6 +71,9 @@ public:
 	/** Герой оседает на пол: глухой удар и шорох одежды. */
 	UFUNCTION(BlueprintCallable) void PlayBodyFall(const FVector& At);
 
+	/** Низкий уходящий тон под карточкой концовки. 2D. */
+	UFUNCTION(BlueprintCallable) void PlayEndingTone();
+
 	UFUNCTION(BlueprintCallable) void ToggleMute();
 
 	/**

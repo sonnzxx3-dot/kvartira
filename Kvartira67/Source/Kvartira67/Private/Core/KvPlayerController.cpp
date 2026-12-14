@@ -155,6 +155,17 @@ void AKvPlayerController::HandleEndingReached(EKvEnding Ending)
 	{
 		H->ShowEndingCard(Ending);
 	}
+
+	// Карточка ложилась на экран в абсолютной тишине: стингер, гул и
+	// удар тела уже отзвучали, а дальше — четыре секунды, в которых
+	// не происходит ничего. Низкий уходящий тон закрывает эту дыру.
+	if (UWorld* W = GetWorld())
+	{
+		if (UKvHorrorSubsystem* HS = W->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			HS->PlayEndingTone();
+		}
+	}
 }
 
 void AKvPlayerController::PlacePawnAtStart(const FVector& Location, const FRotator& Rotation)

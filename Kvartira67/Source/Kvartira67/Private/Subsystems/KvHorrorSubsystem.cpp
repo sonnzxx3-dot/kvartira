@@ -48,6 +48,7 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	case 13: Duration = 0.55f; break; // шелест бумаги (записка)
 	case 14: Duration = 0.18f; break; // журнал: короткий шорох панели
 	case 15: Duration = 0.70f; break; // тело оседает на пол
+	case 16: Duration = 4.20f; break; // финальный тон под карточкой концовки
 	default: break;
 	}
 
@@ -196,6 +197,26 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 				const float Click = Rnd.FRandRange(-1.f, 1.f);
 				const float Body = FMath::Sin(2.f * PI * 1400.f * T) * 0.5f;
 				Sample = (Click * 0.7f + Body) * Env;
+			}
+			break;
+
+		case 16: // ФИНАЛЬНЫЙ ТОН.
+			// Карточка концовки появлялась в абсолютной тишине — после
+			// стингера, гула и удара тела пауза в четыре секунды звучит
+			// как обрыв звука, а не как точка. Низкий тон, уходящий
+			// вниз на полтона за всё время: он не мелодия, он — выдох,
+			// с которым карточка ложится на экран.
+			{
+				const float Env = FMath::Sin(PI * U);                 // вход-выход
+				const float Fall = FMath::Pow(FMath::Clamp(U * 1.08f, 0.f, 1.f), 1.35f);
+				// 55 -> 41 Гц: почти до порога слышимости
+				const float F1 = FMath::Lerp(55.f, 41.f, Fall);
+				const float F2 = FMath::Lerp(82.5f, 61.5f, Fall);     // квинта
+				// очень медленное биение — «дыхание» тона
+				const float Beat = 0.78f + 0.22f * FMath::Sin(2.f * PI * 0.42f * T);
+				Sample = (FMath::Sin(2.f * PI * F1 * T) * 0.55f
+					+ FMath::Sin(2.f * PI * F2 * T) * 0.16f
+					+ FMath::Sin(2.f * PI * F1 * 2.f * T) * 0.07f) * Env * Beat;
 			}
 			break;
 
@@ -633,6 +654,15 @@ void UKvHorrorSubsystem::PlayBodyFall(const FVector& At)
 	if (USoundBase* Fall = MakeProceduralSound(15))
 	{
 		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Fall, At, 0.55f, 1.f);
+	}
+}
+
+void UKvHorrorSubsystem::PlayEndingTone()
+{
+	if (!GetWorld()) return;
+	if (USoundBase* Tone = MakeProceduralSound(16))
+	{
+		UGameplayStatics::PlaySound2D(GetWorld(), Tone, 0.42f);
 	}
 }
 
