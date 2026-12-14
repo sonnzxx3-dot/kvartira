@@ -381,7 +381,7 @@ void UKvHorrorSubsystem::RegisterFootstep(float Strength)
 	// 105 см на шаг, что для бега тоже редко (норма 110-130).
 	//
 	// Fear сокращает шаг ещё сильнее: в панике человек семенит.
-	FootstepBudget = FMath::Lerp(0.45f, 0.27f, Fear);
+	FootstepBudget = GetStepBudget(Fear);
 
 	if (!GetWorld()) return;
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();

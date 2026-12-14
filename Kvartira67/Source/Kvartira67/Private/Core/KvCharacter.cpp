@@ -615,7 +615,16 @@ void AKvCharacter::UpdateCameraMotion(float DeltaSeconds)
 			// первый шаг после остановки не должен «пружинить» с середины
 			BobPhase = FMath::FRandRange(0.f, 2.f * PI);
 		}
-		BobPhase += (DeltaSeconds * Speed / FMath::Max(BobStride, 1.f)) * PI;
+		// Длина шага — ТА ЖЕ, что у звука: WalkSpeed * бюджет шага.
+		// На страхе 0.85 шаг звучит каждые 43 см — и голова качается
+		// с циклом 86 см, а не 144. Формула бюджета живёт в одном месте
+		// (GetStepBudget), поэтому разъехаться снова не может.
+		float Stride = BobStride;
+		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+		{
+			Stride = FMath::Max(20.f, WalkSpeed * HS->GetStepBudget(HS->GetFear()));
+		}
+		BobPhase += (DeltaSeconds * Speed / Stride) * PI;
 		BobZ = FMath::Sin(BobPhase * 2.f) * BobAmplitude * Norm;
 		BobY = FMath::Sin(BobPhase) * BobAmplitude * 0.6f * Norm;
 	}
