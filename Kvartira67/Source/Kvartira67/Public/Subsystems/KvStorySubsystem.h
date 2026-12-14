@@ -204,6 +204,8 @@ private:
 	int32 EntranceTryCount = 0;
 	/** Кэш компонента зеркала: искать его каждый кадр незачем. */
 	TWeakObjectPtr<class UMeshComponent> MirrorMesh;
+	/** СВОЙ экземпляр материала зеркала спальни (не общий на палитру). */
+	TWeakObjectPtr<class UMaterialInstanceDynamic> MirrorMID;
 
 	/** Лампа в щели под входной дверью. Создаётся лениво, при первом
 	 *  ненулевом Alpha: до этого в подъезде темно и свет не нужен. */
