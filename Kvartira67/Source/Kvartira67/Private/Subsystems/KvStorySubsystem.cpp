@@ -110,6 +110,8 @@ void UKvStorySubsystem::ResetStory()
 	bNoteRead = bLightsOff = bBedroomDoorClosed = bRitualDone = false;
 	MirrorLookAccum = 0.f;
 	ClockTickAccum = 0.f;
+	ClockMinAccum = 0.f;
+	bClockFreed = false;
 	Fear = 0.f;
 
 	// Записка не должна висеть на зеркале в новой игре: её ещё не «написали».
@@ -237,13 +239,44 @@ void UKvStorySubsystem::TickClock(float DeltaSeconds)
 		}
 	}
 
-	// Часы идут, но «застревают» на 23:67 — минуты не переваливают за час.
-	if (!bClockJitter)
+	// Часы идут С САМОГО СТАРТА, а не только после кухни.
+	//
+	// Здесь стояло «if (!bClockJitter) return;», а bClockJitter
+	// включается ровно в тот момент, когда часы уже сбиты на 23:67 —
+	// то есть потолок. Значит тик, даже если бы считал верно, не сдвинул
+	// бы ни одной цифры: 23:47 висело в углу неподвижно всю первую
+	// половину игры, а «идут» начинало быть правдой только тогда, когда
+	// идти уже некуда. Теперь часы ползут от 23:47 всё прохождение, а
+	// кухонный осмотр «сбивает» их на 23:67 — и они упираются в предел.
+	//
+	// ЧАСЫ НЕ ШЛИ. RoundToInt(DeltaSeconds * 0.25f) при 60 fps — это
+	// RoundToInt(0.004) = 0, при 30 — 0.008 → тоже 0. Накопление
+	// округляется вниз в ноль КАЖДЫЙ кадр, и ClockMinutes не менялся ни
+	// разу за всё прохождение: реплика «Они идут. Но не вперёд» была
+	// ложью, а «23:67» висело мёртвой цифрой до финала.
+	//
+	// Считаем дробно и переносим целую минуту: 0.10 минуты в секунду —
+	// одна минута за десять секунд. Невозможное «23:67» всё так же
+	// упирается в потолок и не переваливает за час.
+	// Пока игрок не подошёл к кухонным часам, время ползёт до 23:59 —
+	// то есть остаётся нормальным. Невозможное «23:6x» появляется только
+	// ПОСЛЕ того, как он увидел сбитые часы: иначе «23:67» перестало бы
+	// быть зацепкой — оно бы и так натекало само через минуту.
+	// «Вера»: часы пошли дальше — и тик не должен затирать это обратно.
+	// Без этой строки SetClock/ClockMinutes = 23:68 из концовки жил бы
+	// ровно один кадр, а следующий TickClock вернул бы 23:67.
+	if (bClockFreed)
 	{
 		return;
 	}
-
-	ClockMinutes = FMath::Min(ClockMinutes + FMath::RoundToInt(DeltaSeconds * 0.25f), 23 * 60 + 67);
+	const int32 Ceiling = (bSawClock || bClockJitter) ? (23 * 60 + 67) : (23 * 60 + 59);
+	ClockMinAccum += DeltaSeconds * 0.10f;
+	if (ClockMinAccum >= 1.f)
+	{
+		const int32 Step = FMath::FloorToInt(ClockMinAccum);
+		ClockMinAccum -= static_cast<float>(Step);
+		ClockMinutes = FMath::Min(ClockMinutes + Step, Ceiling);
+	}
 }
 
 void UKvStorySubsystem::TickZoneTriggers(float DeltaSeconds, const FVector& PlayerLocation, const FVector& EyeLocation, const FVector& EyeForward)
@@ -1125,6 +1158,7 @@ void UKvStorySubsystem::ChooseEndingAndFinish()
 	{
 		ClockMinutes = 23 * 60 + 68;
 		bClockJitter = false;
+		bClockFreed = true;
 	}
 
 	UWorld* W = GetWorld();

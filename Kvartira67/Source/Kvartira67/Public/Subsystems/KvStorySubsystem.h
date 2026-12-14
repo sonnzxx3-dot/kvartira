@@ -170,6 +170,8 @@ private:
 
 	int32 ClockMinutes = 23 * 60 + 47;
 	bool bClockJitter = false;
+	/** Концовка «Вера»: часы освобождены и больше не режутся по 23:67. */
+	bool bClockFreed = false;
 	bool bJournalOpen = false;
 	bool bStoryStarted = false;
 	bool bPeepholeOpen = false;
@@ -219,4 +221,6 @@ private:
 
 	/** Накопитель на тиканье часов: секунда реального времени = один «тик». */
 	float ClockTickAccum = 0.f;
+	/** Дробный накопитель минут часов: целое копится здесь, иначе не идут. */
+	float ClockMinAccum = 0.f;
 };
