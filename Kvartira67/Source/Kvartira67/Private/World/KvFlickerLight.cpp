@@ -60,21 +60,49 @@ void AKvFlickerLight::Tick(float DeltaSeconds)
 	// и общая просадка яркости: паника съедает свет, а не только красит картинку
 	const float Dim = FMath::Lerp(1.f, 0.82f, Fear);
 
-	Light->SetIntensity(BaseIntensity * FMath::Max(K, 0.02f) * Dim);
+	// ПЛАВНОЕ ГАШЕНИЕ (2.2 с) И ВОЗВРАТ (1.0 с).
+	// Цель — 1 при Blackout, 0 при RestoreBrightness. Время идёт линейно,
+	// а яркость — по кривой 1.8: лампа накаливания умирает не по таймеру.
+	if (IsBlackedOut() || bRestoring)
+	{
+		const float Target = IsBlackedOut() ? 1.f : 0.f;
+		const float Rate = IsBlackedOut() ? 1.f / 2.2f : 1.f;
+		BlackoutAlpha = FMath::FInterpConstantTo(BlackoutAlpha, Target, DeltaSeconds, Rate);
+		if (BlackoutAlpha <= 0.f || BlackoutAlpha >= 1.f) bRestoring = false;
+	}
+
+	// Мертвеющая лампа ещё и вздрагивает: нить гуляет в подобии
+	// конвульсии. Это та самая разница между «выключатель щёлкнул»
+	// и «дом выключил свет сам».
+	//
+	// ВАЖНО: Dead = 1 при BlackoutAlpha = 0. Раньше здесь стояло
+	// «if (BlackoutAlpha > 0.01) Dead = ...» с Dead по умолчанию 0 —
+	// то есть свет оказывался ПОГАШЕН ВЕЗДЕ, где гашение не запускали.
+	DropoutPhase += DeltaSeconds * 17.f;
+	const float Squiver = 1.f + FMath::Sin(DropoutPhase) * 0.10f * BlackoutAlpha;
+	const float Dead = FMath::Pow(1.f - BlackoutAlpha, 1.8f) * Squiver;
+
+	Light->SetIntensity(BaseIntensity * FMath::Max(K, 0.02f) * Dim * Dead);
 }
 
 void AKvFlickerLight::Blackout()
 {
+	// Раньше здесь было BaseIntensity *= 0.04f — свет гас в один кадр.
+	// Теперь гасит Tick по BlackoutAlpha за 2.2 с, ровно столько же,
+	// сколько звучит «вздох дома». Яркость и FlickerAmount при этом
+	// НЕ портим: их можно выставить заново для новой игры.
 	if (SavedIntensity > 0.f) return;
 	SavedIntensity = BaseIntensity;
 	SavedFlicker = FlickerAmount;
-	BaseIntensity *= 0.04f;
-	FlickerAmount = 0.9f;
+	bRestoring = false;
 }
 
 void AKvFlickerLight::RestoreBrightness()
 {
 	if (SavedIntensity <= 0.f) return;
+	// Возврат идёт через BlackoutAlpha, а не мгновенно: иначе «Свет снова
+	// включён» щёлкал бы из темноты в полную яркость за кадр.
+	bRestoring = true;
 	BaseIntensity = SavedIntensity;
 	FlickerAmount = SavedFlicker;
 	SavedIntensity = 0.f;
