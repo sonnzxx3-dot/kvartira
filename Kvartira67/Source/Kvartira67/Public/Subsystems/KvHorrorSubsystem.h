@@ -95,6 +95,15 @@ public:
 
 	UFUNCTION(BlueprintCallable) bool IsMuted() const { return bMuted; }
 
+	/**
+	 * Единая точка проигрывания. Раньше M глушил ТОЛЬКО сердце и дыхание:
+	 * гул дома, шаги, стингер, стук, шёпот — всё продолжало звучать,
+	 * то есть кнопка «выключить звук» не выключала звук.
+	 * Теперь все вызовы идут через эти два хелпера.
+	 */
+	UFUNCTION(BlueprintCallable) void PlaySfx2D(USoundBase* Sound, float Volume, float Pitch = 1.f);
+	UFUNCTION(BlueprintCallable) void PlaySfxAt(USoundBase* Sound, const FVector& At, float Volume, float Pitch = 1.f);
+
 	UFUNCTION(BlueprintCallable) void UnfreezeBreathing();
 
 	/**

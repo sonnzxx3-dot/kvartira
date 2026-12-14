@@ -149,6 +149,18 @@ void AKvCharacter::MutePressed()
 	if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
 	{
 		HS->ToggleMute();
+
+		// ОБРАТНАЯ СВЯЗЬ ОБЯЗАТЕЛЬНА.
+		// M переключал звук молча, и когда игрок случайно задевал клавишу
+		// в темноте, он оставался в полной тишине и не понимал, что
+		// случилось: то ли дом замер, то ли звук выключен. В хорроре,
+		// где тишина — часть замысла, это неотличимо одно от другого.
+		if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
+		{
+			Story->ShowToast(FText::FromString(HS->IsMuted()
+				? TEXT("Звук выключен")
+				: TEXT("Звук включён")));
+		}
 	}
 }
 
