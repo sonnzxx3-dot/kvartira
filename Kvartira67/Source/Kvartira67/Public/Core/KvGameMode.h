@@ -30,4 +30,6 @@ protected:
 
 	/** Ждём появления живой пешки, прежде чем запускать сюжет. */
 	FTimerHandle StoryPollHandle;
+	/** Выдох под титром первой главы: звучит, когда экран уже проявился. */
+	FTimerHandle FirstChapterSfxHandle;
 };

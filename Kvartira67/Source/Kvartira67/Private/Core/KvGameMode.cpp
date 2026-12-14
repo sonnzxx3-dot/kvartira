@@ -3,6 +3,7 @@
 #include "Core/KvPlayerController.h"
 #include "Core/KvCharacter.h"
 #include "Subsystems/KvStorySubsystem.h"
+#include "Subsystems/KvHorrorSubsystem.h"
 #include "UI/KvHud.h"
 #include "World/KvApartmentBuilder.h"
 #include "World/KvRoomVolume.h"
@@ -324,6 +325,26 @@ void AKvGameMode::BeginPlay()
 		{
 			Hud->ShowChapterCard(FText::FromString(TEXT("До полуночи")), 7.5f);
 		}
+
+		// ТИТР ПЕРВОЙ ГЛАВЫ ИДЁТ МИМО HandleChapterChanged.
+		// Остальные главы ставятся через SetCurrentChapter -> делегат ->
+		// HandleChapterChanged, и там же играет выдох под титром. А самый
+		// первый титр GameMode показывает САМ — поэтому он оставался
+		// единственным беззвучным, и звук, который я добавлял для титров,
+		// на старте игры не срабатывал ни разу.
+		// Только ПОСЛЕ проявления: титр идёт 7.5 с, но первые 0.9 с экран
+		// чёрный (StartFadeHold), и выдох прозвучал бы в темноте — раньше,
+		// чем игрок увидит хоть что-то. 1.0 с — титр уже на экране.
+		W->GetTimerManager().ClearTimer(FirstChapterSfxHandle);
+		W->GetTimerManager().SetTimer(FirstChapterSfxHandle, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			UWorld* GW = GetWorld();
+			if (!GW) return;
+			if (UKvHorrorSubsystem* HS = GW->GetSubsystem<UKvHorrorSubsystem>())
+			{
+				HS->PlayChapterBreathe();
+			}
+		}), 1.0f, false);
 
 		W->GetTimerManager().ClearTimer(StoryPollHandle);
 	});
