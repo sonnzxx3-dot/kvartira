@@ -163,6 +163,8 @@ private:
 	bool bFinalFall = false;
 	/** Взгляд до падения. EndFinalFall возвращает ровно его. */
 	float FallRestoreYaw = 0.f;
+	/** Отложенный звук падения тела. Полем: локальный handle не отменить. */
+	FTimerHandle FallSfxTimer;
 	bool bInPeepholeView = false;
 
 	FTransform PrePeepholeTransform;

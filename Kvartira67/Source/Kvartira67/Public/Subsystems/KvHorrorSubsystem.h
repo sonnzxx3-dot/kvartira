@@ -68,6 +68,9 @@ public:
 	/** Тихий шорох раскрываемого журнала. 2D: это интерфейс, не мир. */
 	UFUNCTION(BlueprintCallable) void PlayJournalOpen();
 
+	/** Герой оседает на пол: глухой удар и шорох одежды. */
+	UFUNCTION(BlueprintCallable) void PlayBodyFall(const FVector& At);
+
 	UFUNCTION(BlueprintCallable) void ToggleMute();
 
 	/**

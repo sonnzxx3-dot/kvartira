@@ -316,12 +316,38 @@ void AKvCharacter::StartFinalFall()
 		// скриптом». 150° оставляет диагональ, будто он повернул голову.
 		Ctrl->SetControlRotation(FRotator(Cur.Pitch, Cur.Yaw + 150.f, 0.f));
 	}
+
+	// Тело оседает на пол — со звуком. Раньше падение было полностью
+	// беззвучным: камера уезжала вниз, а слух не получал ничего.
+	// Ставим не сразу, а через 0.4 с: сначала подкос, потом пол.
+	// Таймер — ПОЛЕМ. Локальный FTimerHandle нечем отменить, и после
+	// рестарта он сыграл бы удар тела посреди тихой спальни.
+	if (UWorld* W = GetWorld())
+	{
+		const FVector Here = GetActorLocation();
+		W->GetTimerManager().ClearTimer(FallSfxTimer);
+		W->GetTimerManager().SetTimer(FallSfxTimer, [this, Here]()
+		{
+			if (!GetWorld()) return;
+			if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+			{
+				HS->PlayBodyFall(Here);
+			}
+		}, 0.4f, false);
+	}
 }
 
 void AKvCharacter::EndFinalFall()
 {
 	bFinalFall = false;
 	FinalFallStart = 0.f;
+
+	// Отложенный удар тела снимаем: если игрок успел нажать «Пройти снова»
+	// раньше, чем прошли 0.4 с, звук прилетел бы в новую игру.
+	if (UWorld* W = GetWorld())
+	{
+		W->GetTimerManager().ClearTimer(FallSfxTimer);
+	}
 	if (Camera)
 	{
 		Camera->SetRelativeLocation(FVector(0.f, 0.f, BaseCameraZ));
