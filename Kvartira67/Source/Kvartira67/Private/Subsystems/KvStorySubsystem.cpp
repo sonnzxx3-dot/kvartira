@@ -646,21 +646,18 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 			ShowSubtitle(FText::FromString(TEXT("Ты видишь себя. И ещё кого-то за спиной.")), 4.2f, true);
 			if (Creature.IsValid())
 			{
-				// Фигура ждёт на площадке, чтобы появиться в глазок после
-				// стука, — уводить её оттуда нельзя: глазок показал бы
-				// пустую лестницу, а «кто-то за спиной» оказался бы
-				// посреди квартиры. Пока она на площадке, зеркало
-				// обходится без фигуры (реплика и страх остаются).
-				const FTransform Stair = StairwellSpawn();
-				const bool bCreatureOnStair = FVector::DistSquared2D(Creature->GetActorLocation(), Stair.GetLocation()) < FMath::Square(150.f);
-				if (!bCreatureOnStair)
-				{
-					// «За спиной»: игрок стоит у стены X=0 лицом в -X,
-					// значит спина к нему — со стороны X=2. Ставим фигуру
-					// у той стены, лицом к игроку же.
-					Creature->AppearAt(FVector(165.f, 820.f, 0.f), FRotator(0.f, 180.f, 0.f));
-					GetWorld()->GetTimerManager().SetTimer(FigureHideTimer, [this]() { if (Creature.IsValid()) Creature->Vanish(); }, 2.4f, false);
-				}
+				// «За спиной»: игрок стоит у стены X=0 лицом в -X,
+				// значит спина к нему — со стороны X=2. Ставим фигуру
+				// у той стены, лицом к игроку же.
+				//
+				// Фигура — один актор на всю игру, и если она ждала на
+				// площадке для глазка, этот показ её уведёт. Показ в
+				// глазок умеет возвращать её обратно (см. TickZoneTriggers),
+				// так что здесь никакой дополнительной защиты не нужно:
+				// реплика и страх срабатывают в любом случае, а глазок
+				// всё равно увидит фигуру там, где надо.
+				Creature->AppearAt(FVector(165.f, 820.f, 0.f), FRotator(0.f, 180.f, 0.f));
+				GetWorld()->GetTimerManager().SetTimer(FigureHideTimer, [this]() { if (Creature.IsValid()) Creature->Vanish(); }, 2.4f, false);
 			}
 			if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
 			{
