@@ -300,7 +300,7 @@ void AKvHud::DrawPause()
 	// Блок посадки считаем от РЕАЛЬНОЙ высоты: заголовок + 6 строк = 240 px.
 	// При окне высотой 400 CY-120 давал заголовок в 80 px от верха, а
 	// список уезжал за нижний край. Теперь блок центрируется целиком.
-	const float BlockH = 240.f;
+	const float BlockH = 268.f;
 	const float Top = FMath::Max(24.f, CY - BlockH * 0.5f);
 
 	DrawCentered(TEXT("ПАУЗА"), Top, FLinearColor(0.94f, 0.90f, 0.80f, PA), FontBig, 1.8f);
@@ -310,6 +310,7 @@ void AKvHud::DrawPause()
 		TEXT("W A S D — идти"),
 		TEXT("Мышь — смотреть"),
 		TEXT("E — взаимодействовать"),
+		TEXT("Shift — бег"),
 		TEXT("J — записи"),
 		TEXT("M — звук"),
 		TEXT("Esc — продолжить"),
