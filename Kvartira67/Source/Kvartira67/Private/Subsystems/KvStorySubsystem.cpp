@@ -120,6 +120,11 @@ void UKvStorySubsystem::ResetStory()
 	NoteActor.Reset();
 	bStoryStarted = false;
 	HudPrompt = FText::GetEmpty();
+	EntranceTryCount = 0;
+	MirrorDread = 0.f;
+	// кэш компонента зеркала сбрасываем: после новой игры актор может
+	// оказаться другим, и держать старый указатель незачем
+	MirrorMesh.Reset();
 }
 
 void UKvStorySubsystem::StartStory()
@@ -586,7 +591,21 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
 		{
 			HS->PlayDoorRattle(Who->GetActorLocation());
-			HS->SetFear(FMath::Min(1.f, HS->GetFear() + 0.15f));
+
+			// КАЖДАЯ ПОПЫТКА ДАЁТ ВСЁ МЕНЬШЕ.
+			// Раньше здесь было +0.15 без ограничения: шесть подёргиваний
+			// ручки поднимали страх с 0.12 до единицы. А концовка Vera
+			// требует именно страх > 0.9 — то есть самый выгодный путь
+			// к «хорошей» концовке состоял в том, чтобы шесть раз
+			// подёргать запертую дверь. Страх обесценивался: он
+			// набирался не пережитым, а спамом E.
+			//
+			// Теперь вклад падает вдвое с каждой попыткой: 0.15, 0.075,
+			// 0.037... Сумма за бесконечность — 0.30. Дверь остаётся
+			// источником тревоги, но через неё не пройти к финалу.
+			const float Gain = 0.15f * FMath::Pow(0.5f, static_cast<float>(EntranceTryCount));
+			EntranceTryCount = FMath::Min(EntranceTryCount + 1, 8);
+			HS->SetFear(FMath::Min(1.f, HS->GetFear() + Gain));
 		}
 		return;
 	}
