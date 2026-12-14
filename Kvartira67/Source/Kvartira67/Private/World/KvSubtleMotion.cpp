@@ -1,4 +1,5 @@
-#include "World/KvSubtleMotion.h"
+﻿#include "World/KvSubtleMotion.h"
+#include "Subsystems/KvHorrorSubsystem.h"
 
 AKvSubtleMotion::AKvSubtleMotion()
 {
@@ -41,9 +42,18 @@ void AKvSubtleMotion::Tick(float DeltaSeconds)
 	const float Swing = FMath::Sin(Phase) * 0.7f + FMath::Sin(Phase * 2.31f + 0.8f) * 0.3f;
 	const float SwingPitch = FMath::Sin(Phase * 0.63f + 2.1f);
 
+	// Комната дышит тем сильнее, чем страшнее: на старте шторы еле
+	// живы (множитель 1), к финалу их заметно тянет (1 + SwayFearGain).
+	// Без подсистемы (или вне игры) остаётся базовая амплитуда.
+	float Gain = 1.f;
+	if (UKvHorrorSubsystem* HS = GetWorld() ? GetWorld()->GetSubsystem<UKvHorrorSubsystem>() : nullptr)
+	{
+		Gain = 1.f + SwayFearGain * FMath::Clamp(HS->GetFear(), 0.f, 1.f);
+	}
+
 	FRotator R = BaseRotation;
-	R.Roll += Swing * SwayDegrees;
-	R.Pitch += SwingPitch * SwayDegreesPitch;
+	R.Roll += Swing * SwayDegrees * Gain;
+	R.Pitch += SwingPitch * SwayDegreesPitch * Gain;
 	SetActorRotation(R);
 
 	if (PulseScale > 0.f)

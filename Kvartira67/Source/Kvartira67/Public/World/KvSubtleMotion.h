@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
@@ -55,6 +55,18 @@ public:
 	/** Если задан — покачивание только пока true. Для шторы у открытого окна. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Motion")
 	bool bActive = true;
+
+	/**
+	 * НАСКОЛЬКО СТРАХ РАЗГОНЯЕТ КАЧАНИЕ.
+	 * Раньше шторы ходили с одной амплитудой всю игру — и в тихой
+	 * спальне на старте, и в финале, когда дом уже «не тот». Комната,
+	 * которая дышит одинаково при страхе 0.12 и при 1.0, перестаёт
+	 * быть участником: это просто декорация с моторчиком.
+	 * Множитель = Lerp(1, 1 + SwayFearGain, Fear): на старте шторы
+	 * еле живы, к финалу их заметно тянет.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kvartira|Motion")
+	float SwayFearGain = 0.7f;
 
 private:
 	float Phase = 0.f;
