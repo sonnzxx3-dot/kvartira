@@ -442,6 +442,14 @@ void AKvPlayerController::StartOver()
 	PlacePawnAtStart(StartLoc, StartRot);
 	if (AKvHud* H = GetKvHud())
 	{
+		// ПОДПИСЬ НАД КАРТОЧКОЙ — ТОЖЕ С ПЕРВОГО КАДРА.
+		//
+		// Карточка «До полуночи» рисуется с подписью ChapterName, а её
+		// ставит только HandleChapterChanged. ResetStory присваивает
+		// Chapter = Wake НАПРЯМУЮ, без Broadcast, а SetCurrentChapter(Wake)
+		// вышел бы по «NewChapter == Chapter». Значит делегат не придёт,
+		// и над новой игрой висело бы «ГЛАВА ПЯТАЯ» из прошлой концовки.
+		H->SetChapterSubtitle(TEXT("Глава первая"));
 		H->ShowChapterCard(FText::FromString(TEXT("До полуночи")), 6.f);
 	}
 
