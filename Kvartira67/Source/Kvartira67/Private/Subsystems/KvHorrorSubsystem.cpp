@@ -47,6 +47,7 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	case 12: Duration = 2.20f; break; // «вздох дома»: свет умирает
 	case 13: Duration = 0.55f; break; // шелест бумаги (записка)
 	case 14: Duration = 0.18f; break; // журнал: короткий шорох панели
+	case 15: Duration = 0.70f; break; // тело оседает на пол
 	default: break;
 	}
 
@@ -195,6 +196,20 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 				const float Click = Rnd.FRandRange(-1.f, 1.f);
 				const float Body = FMath::Sin(2.f * PI * 1400.f * T) * 0.5f;
 				Sample = (Click * 0.7f + Body) * Env;
+			}
+			break;
+
+		case 15: // ТЕЛО ОСЕДАЕТ НА ПОЛ.
+			// Герой падает навзничь в финале — и это происходило без
+			// единого звука. Падение человека весит: низкий удар,
+			// короткий шорох одежды, и всё это не громче дыхания.
+			{
+				const float Impact = FMath::Exp(-T * 16.f);
+				const float Thud = FMath::Sin(2.f * PI * 62.f * T) * 0.8f
+					+ FMath::Sin(2.f * PI * 118.f * T) * 0.35f;
+				const float Cloth = Rnd.FRandRange(-1.f, 1.f) * 0.25f
+					* FMath::Exp(-T * 7.f) * FMath::Sin(PI * FMath::Min(1.f, T * 2.5f));
+				Sample = Thud * Impact + Cloth;
 			}
 			break;
 
@@ -609,6 +624,15 @@ void UKvHorrorSubsystem::PlayJournalOpen()
 	if (USoundBase* S = MakeProceduralSound(14))
 	{
 		UGameplayStatics::PlaySound2D(GetWorld(), S, 0.35f);
+	}
+}
+
+void UKvHorrorSubsystem::PlayBodyFall(const FVector& At)
+{
+	if (!GetWorld()) return;
+	if (USoundBase* Fall = MakeProceduralSound(15))
+	{
+		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Fall, At, 0.55f, 1.f);
 	}
 }
 
