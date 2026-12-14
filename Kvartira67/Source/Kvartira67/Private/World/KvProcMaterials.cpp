@@ -314,6 +314,26 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EKvPalette Palette)
 	// пластик, поэтому все Set*ParameterValue уходили в пустоту и квартира
 	// выглядела серой. Теперь базовый материал собираем сами.
 	UMaterialInterface* Base = MakeBaseMaterial();
+	if (!Base)
+	{
+		// СВОЙ материал собрать нельзя (без WITH_EDITOR). Берём
+		// BasicShapeMaterial — у него ЕСТЬ параметры Color и Roughness,
+		// поэтому палитра хотя бы применяется.
+		//
+		// Раньше здесь стоял /Engine/EngineMaterials/DefaultMaterial —
+		// у него параметров нет вообще, и ВСЕ SetVectorParameterValue
+		// уходили в пустоту. В собранной игре вся квартира получалась
+		// одного серого цвета: обои, пол, двери, кровать, зеркало —
+		// всё одинаковое. В редакторе этого не видно, потому что там
+		// MakeBaseMaterial возвращает настоящий материал.
+		//
+		// Комментарий в этом же файле на 35 строк выше утверждает, что
+		// BasicShapeMaterial «имеет ТОЛЬКО Color и Roughness» — то есть
+		// он недостаточен для текстуры обоев, но цвет через параметр
+		// всё же принимает. Текстуры в билде всё равно недоступны:
+		// MakeTexture работает только в редакторе.
+		Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	}
 	if (!Base) Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/DefaultMaterial.DefaultMaterial"));
 	if (!Base) return nullptr;
 
@@ -377,11 +397,23 @@ UMaterialInstanceDynamic* UKvProcMaterials::MakeDynamic(EKvPalette Palette)
 	case EKvPalette::Mirror:       BaseColor = FColor(26, 30, 34);    DarkColor = FColor(14, 16, 20);    LightColor = FColor(70, 78, 86);    Kind = 4; break;
 	}
 
-	if (UTexture2D* Tex = MakeTexture(256, BaseColor, DarkColor, LightColor, Kind, static_cast<int32>(Palette) + 17))
+	// ТЕКСТУРУ СТАВИМ ТОЛЬКО ЕСЛИ её кто-то примет.
+	// BasicShapeMaterial (fallback без редактора) параметра BaseColorTexture
+	// не имеет: SetTextureParameterValue молча уходит в пустоту. При этом
+	// MakeTexture успевал создать 256x256 текстуру на каждую палитру —
+	// одиннадцать штук по четверть мегабайта в никуда, плюс время на
+	// генерацию шума при загрузке уровня.
+	//
+	// Проверяем по тому же признаку, что и раньше решал, какой материал
+	// собран: есть ли свой M_KvBase (только в редакторе).
+	if (MakeBaseMaterial() != nullptr)
 	{
-		MID->SetTextureParameterValue(FName("BaseColorTexture"), Tex);
-		MID->SetTextureParameterValue(FName("Texture"), Tex);
-		MID->SetTextureParameterValue(FName("Diffuse"), Tex);
+		if (UTexture2D* Tex = MakeTexture(256, BaseColor, DarkColor, LightColor, Kind, static_cast<int32>(Palette) + 17))
+		{
+			MID->SetTextureParameterValue(FName("BaseColorTexture"), Tex);
+			MID->SetTextureParameterValue(FName("Texture"), Tex);
+			MID->SetTextureParameterValue(FName("Diffuse"), Tex);
+		}
 	}
 	return MID;
 }
