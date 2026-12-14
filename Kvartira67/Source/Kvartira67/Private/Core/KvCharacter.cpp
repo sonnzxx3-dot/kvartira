@@ -84,7 +84,12 @@ void AKvCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 
 	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed,  this, &AKvCharacter::InteractPressed);
 	PlayerInputComponent->BindAction(TEXT("Journal"),  IE_Pressed,  this, &AKvCharacter::JournalPressed);
-	PlayerInputComponent->BindAction(TEXT("Mute"),     IE_Pressed,  this, &AKvCharacter::MutePressed);
+	// bExecuteWhenPaused: в меню паузы прямо написано «M — звук», а без
+	// этого флага действие на паузе не приходит — игрок жмёт M в паузе
+	// и ничего не происходит. Звук — единственное, что в паузе вообще
+	// имеет смысл переключать.
+	PlayerInputComponent->BindAction(TEXT("Mute"),     IE_Pressed,  this, &AKvCharacter::MutePressed)
+		.bExecuteWhenPaused = true;
 	// bExecuteWhenPaused обязателен: по умолчанию действия на паузе НЕ приходят,
 	// и второй Esc не мог снять паузу — игрок оставался в замороженной игре.
 	PlayerInputComponent->BindAction(TEXT("Pause"), IE_Pressed, this, &AKvCharacter::PausePressed)
