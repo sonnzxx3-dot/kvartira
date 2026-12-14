@@ -333,7 +333,21 @@ void UKvStorySubsystem::TickZoneTriggers(float DeltaSeconds, const FVector& Play
 	if (bPeepholeOpen && bKnocked && !bPeepholeArrived && GetWorld()->GetTimeSeconds() > PeepholeOpenTime + 4.2f)
 	{
 		bPeepholeArrived = true;
-		if (Creature.IsValid()) Creature->SetVisibleToPlayer(true);
+		if (Creature.IsValid())
+		{
+			// Фигура — ОДИН актор на всю игру, и её переставляет каждый
+			// эпизод (конец коридора, зеркало в коридоре, финал). Если
+			// игрок после стука заглянул в коридорное зеркало, фигура
+			// уехала оттуда на площадку... точнее наоборот: с площадки
+			// в коридор. Глазок обязан показать её НА ПЛОЩАДКЕ, поэтому
+			// при необходимости возвращаем её на место перед показом.
+			const FTransform Spawn = StairwellSpawn();
+			if (FVector::DistSquared2D(Creature->GetActorLocation(), Spawn.GetLocation()) > FMath::Square(150.f))
+			{
+				Creature->AppearAt(Spawn.GetLocation(), Spawn.GetRotator());
+			}
+			Creature->SetVisibleToPlayer(true);
+		}
 		ShowSubtitle(KvText::FigureLine, 5.0f);
 		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
 		{
@@ -632,11 +646,21 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 			ShowSubtitle(FText::FromString(TEXT("Ты видишь себя. И ещё кого-то за спиной.")), 4.2f, true);
 			if (Creature.IsValid())
 			{
-				// «За спиной»: игрок стоит у стены X=0 лицом в -X, значит
-				// спина к нему — со стороны X=2. Ставим фигуру у той стены,
-				// лицом к игроку же, чтобы она смотрела в спину.
-				Creature->AppearAt(FVector(165.f, 820.f, 0.f), FRotator(0.f, 180.f, 0.f));
-				GetWorld()->GetTimerManager().SetTimer(FigureHideTimer, [this]() { if (Creature.IsValid()) Creature->Vanish(); }, 2.4f, false);
+				// Фигура ждёт на площадке, чтобы появиться в глазок после
+				// стука, — уводить её оттуда нельзя: глазок показал бы
+				// пустую лестницу, а «кто-то за спиной» оказался бы
+				// посреди квартиры. Пока она на площадке, зеркало
+				// обходится без фигуры (реплика и страх остаются).
+				const FTransform Stair = StairwellSpawn();
+				const bool bCreatureOnStair = FVector::DistSquared2D(Creature->GetActorLocation(), Stair.GetLocation()) < FMath::Square(150.f);
+				if (!bCreatureOnStair)
+				{
+					// «За спиной»: игрок стоит у стены X=0 лицом в -X,
+					// значит спина к нему — со стороны X=2. Ставим фигуру
+					// у той стены, лицом к игроку же.
+					Creature->AppearAt(FVector(165.f, 820.f, 0.f), FRotator(0.f, 180.f, 0.f));
+					GetWorld()->GetTimerManager().SetTimer(FigureHideTimer, [this]() { if (Creature.IsValid()) Creature->Vanish(); }, 2.4f, false);
+				}
 			}
 			if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
 			{
