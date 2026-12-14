@@ -335,18 +335,23 @@ void UKvStorySubsystem::TickZoneTriggers(float DeltaSeconds, const FVector& Play
 		bPeepholeArrived = true;
 		if (Creature.IsValid())
 		{
-			// Фигура — ОДИН актор на всю игру, и её переставляет каждый
-			// эпизод (конец коридора, зеркало в коридоре, финал). Если
-			// игрок после стука заглянул в коридорное зеркало, фигура
-			// уехала оттуда на площадку... точнее наоборот: с площадки
-			// в коридор. Глазок обязан показать её НА ПЛОЩАДКЕ, поэтому
-			// при необходимости возвращаем её на место перед показом.
+			// ПОКАЗ ЧЕРЕЗ AppearAt, А НЕ SetVisibleToPlayer(true).
+			//
+			// Раньше фигуру «парковали» на площадке ещё в момент стука
+			// (AppearAt + SetVisibleToPlayer(false)). Пока игрок шёл к
+			// двери, она невидимо прорастала из пола и копила PresenceTime —
+			// а когда открывался глазок, SetVisibleToPlayer(true) просто
+			// снимал флаг скрытности: фигура возникала сразу в полный рост,
+			// без «прорастания», ради которого всё и было написано. Хуже:
+			// при PresenceTime > 6 с она невидимо делала шаг к двери и
+			// играла стингер В ПУСТУЮ ЛЕСТНИЦУ, ещё до того, как игрок
+			// что-либо увидел.
+			//
+			// AppearAt сбрасывает ManifestAlpha и PresenceTime, поэтому
+			// фигура появляется ровно в момент, когда её ждут, и снова
+			// растёт из пола 1.1 секунды.
 			const FTransform Spawn = StairwellSpawn();
-			if (FVector::DistSquared2D(Creature->GetActorLocation(), Spawn.GetLocation()) > FMath::Square(150.f))
-			{
-				Creature->AppearAt(Spawn.GetLocation(), Spawn.GetRotator());
-			}
-			Creature->SetVisibleToPlayer(true);
+			Creature->AppearAt(Spawn.GetLocation(), Spawn.GetRotator());
 		}
 		ShowSubtitle(KvText::FigureLine, 5.0f);
 		if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
@@ -835,8 +840,10 @@ void UKvStorySubsystem::DoKnock()
 
 	if (Creature.IsValid())
 	{
-		Creature->AppearAt(StairwellSpawn().GetLocation(), StairwellSpawn().Rotator());
-		Creature->SetVisibleToPlayer(false);
+		// НЕ AppearAt: см. комментарий у bPeepholeArrived. Скрытая, но
+		// «проявленная» фигура тикает, растёт и делает шаг — то есть
+		// разыгрывает свой выход, пока её никто не видит.
+		Creature->Vanish();
 	}
 }
 
