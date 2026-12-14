@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Core/KvCharacter.h"
+#include "Subsystems/KvStorySubsystem.h"
 
 
 // ============================================================================
@@ -50,6 +51,8 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	case 15: Duration = 0.70f; break; // тело оседает на пол
 	case 16: Duration = 4.20f; break; // финальный тон под карточкой концовки
 	case 17: Duration = 1.60f; break; // тихий выдох под титром главы
+	case 18: Duration = 0.12f; break; // шаг по плитке (кухня, ванная)
+	case 19: Duration = 0.15f; break; // шаг по бетону (лестница)
 	default: break;
 	}
 
@@ -86,12 +89,37 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 			}
 			break;
 
-		case 2: // шаг: шумовой всплеск, обрезанный по низам
+		case 2: // шаг по дереву: шумовой всплеск, обрезанный по низам
 			{
 				const float Env = FMath::Exp(-T * 55.f);
 				const float Noise = Rnd.FRandRange(-1.f, 1.f);
 				const float Thump = FMath::Sin(2.f * PI * 74.f * T);
 				Sample = (Noise * 0.55f + Thump * 0.65f) * Env;
+			}
+			break;
+
+		case 18: // шаг по плитке: звонко и коротко (кухня, ванная)
+			// В веб-прототипе шаг различался по покрытию: дерево 900 Гц,
+			// плитка 2600, бетон 1900. В порте остался один «ступень» на
+			// все полы — и кухня звучала как паркет: тело перестаёт
+			// верить, что идёт по кафелю. Плитка — это короткий щелчок
+			// с высоким резонансом и почти без низа.
+			{
+				const float Env = FMath::Exp(-T * 95.f);
+				const float Noise = Rnd.FRandRange(-1.f, 1.f);
+				const float Click = FMath::Sin(2.f * PI * 2400.f * T);
+				const float Tap = FMath::Sin(2.f * PI * 640.f * T) * 0.35f;
+				Sample = (Noise * 0.50f + Click * 0.42f + Tap * 0.30f) * Env;
+			}
+			break;
+
+		case 19: // шаг по бетону: гулкий, с призвуком лестничной клетки
+			{
+				const float Env = FMath::Exp(-T * 38.f);
+				const float Noise = Rnd.FRandRange(-1.f, 1.f);
+				const float Thump = FMath::Sin(2.f * PI * 58.f * T);
+				const float Ring = FMath::Sin(2.f * PI * 410.f * T) * 0.22f;
+				Sample = (Noise * 0.45f + Thump * 0.72f + Ring) * Env;
 			}
 			break;
 
@@ -407,14 +435,46 @@ void UKvHorrorSubsystem::RegisterFootstep(float Strength)
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC) return;
 
-	// Ассет от Blueprint-а, иначе процедурный шаг: раньше здесь стоял nullptr
-	// и функция молча выходила — в игре не было слышно ни одного шага.
-	USoundBase* Cue = (FootstepParquet || FootstepStone) ? GetFootstepSound() : MakeProceduralSound(2);
+	APawn* Pawn = PC->GetPawn();
+	const FVector FootLoc = Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector;
+
+	// ШАГ ЗВУЧИТ ПО ПОКРЫТИЮ, А НЕ ОДНИМ «СТУПНЕМ» НА ВСЁ.
+	// В веб-прототипе шаг различался: дерево / плитка / бетон. В порте
+	// остался один звук — и кухня с ванной звучали как паркет, а лестница
+	// как комната. Тело перестаёт верить, что идёт по кафелю.
+	// Комнату берём у сюжетной подсистемы: она уже знает планировку.
+	FName Room = NAME_None;
+	if (UKvStorySubsystem* Story = GetWorld()->GetSubsystem<UKvStorySubsystem>())
+	{
+		Room = Story->GetRoomAt(FootLoc);
+	}
+
+	const bool bParquet = (Room == TEXT("living") || Room == TEXT("hall") || Room == TEXT("bedroom"));
+	const bool bTile    = (Room == TEXT("kitchen") || Room == TEXT("bath") || Room == TEXT("storage"));
+	const bool bConcrete = (Room == TEXT("stair"));
+
+	USoundBase* Cue = nullptr;
+	if (bTile)
+	{
+		Cue = FootstepStone ? FootstepStone : MakeProceduralSound(18);
+	}
+	else if (bConcrete)
+	{
+		Cue = MakeProceduralSound(19);
+	}
+	else if (bParquet)
+	{
+		Cue = FootstepParquet ? FootstepParquet : MakeProceduralSound(2);
+	}
+	else
+	{
+		// вне квартиры/не опознали комнату — общий шаг
+		Cue = (FootstepParquet || FootstepStone) ? GetFootstepSound() : MakeProceduralSound(2);
+	}
 	if (!Cue) return;
 
 	// шаги — не громкие: они должны пугать тишиной, а не громкостью
-	PlaySfxAt(Cue, PC->GetPawn() ? PC->GetPawn()->GetActorLocation() : FVector::ZeroVector,
-		0.12f + Fear * 0.10f, FMath::FRandRange(0.94f, 1.06f));
+	PlaySfxAt(Cue, FootLoc, 0.12f + Fear * 0.10f, FMath::FRandRange(0.94f, 1.06f));
 }
 
 void UKvHorrorSubsystem::ModifyHeartRate(float Delta)
