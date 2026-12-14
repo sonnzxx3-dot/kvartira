@@ -537,6 +537,13 @@ void UKvStorySubsystem::HandleInteraction(FName StoryTag, AKvCharacter* Who)
 			AddTask(TEXT("mirror2"), FText::FromString(TEXT("Закрыть дверь спальни и смотреть в зеркало")));
 			ShowToast(FText::FromString(TEXT("Записка прочитана")));
 
+			// Шелест листа. Без него записка читалась в тишине: текст
+			// появлялся сам, будто бумага развернулась без участия рук.
+			if (UKvHorrorSubsystem* HS = GetWorld()->GetSubsystem<UKvHorrorSubsystem>())
+			{
+				HS->PlayPaperRustle(Who->GetActorLocation());
+			}
+
 			// вторая реплика — после первой, иначе она мгновенно перетрёт её
 			GetWorld()->GetTimerManager().SetTimer(MirrorLineTimer, [this]()
 			{

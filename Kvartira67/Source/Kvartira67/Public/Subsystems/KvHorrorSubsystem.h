@@ -62,6 +62,9 @@ public:
 	/** Один щелчок выключателя, без «вздоха дома» (свет уже не вернётся). */
 	UFUNCTION(BlueprintCallable) void PlaySwitchClick(const FVector& At);
 
+	/** Шелест бумаги: записка на зеркале. */
+	UFUNCTION(BlueprintCallable) void PlayPaperRustle(const FVector& At);
+
 	UFUNCTION(BlueprintCallable) void ToggleMute();
 
 	/**

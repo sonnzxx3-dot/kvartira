@@ -45,6 +45,7 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	case 10: Duration = 6.00f; break; // фоновый гул дома (луп)
 	case 11: Duration = 0.16f; break; // щелчок выключателя
 	case 12: Duration = 2.20f; break; // «вздох дома»: свет умирает
+	case 13: Duration = 0.55f; break; // шелест бумаги (записка)
 	default: break;
 	}
 
@@ -193,6 +194,23 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 				const float Click = Rnd.FRandRange(-1.f, 1.f);
 				const float Body = FMath::Sin(2.f * PI * 1400.f * T) * 0.5f;
 				Sample = (Click * 0.7f + Body) * Env;
+			}
+			break;
+
+		case 13: // ШЕЛЕСТ БУМАГИ.
+			// Записка на зеркале читалась в полной тишине: игрок нажимал
+			// E, в углу появлялся текст, и ни одного звука — как будто
+			// бумага появилась сама, а не он её развернул.
+			// Механика: короткие шумовые всплески с быстрым дрожанием
+			// огибающей — так звучит лист, который берут в руки.
+			{
+				const float Env = FMath::Sin(PI * U);                     // вход и выход
+				const float Rustle = FMath::Sin(2.f * PI * 11.f * T) * 0.5f + 0.5f;
+				const float Burst = FMath::Sin(2.f * PI * 23.f * T + 1.1f) * 0.35f + 0.65f;
+				const float Noise = Rnd.FRandRange(-1.f, 1.f);
+				// высокочастотная составляющая: шелест живёт выше 2 кГц
+				const float Hi = FMath::Sin(2.f * PI * 3100.f * T) * 0.12f;
+				Sample = (Noise * 0.55f + Hi) * Env * Rustle * Burst * 0.8f;
 			}
 			break;
 
@@ -559,6 +577,15 @@ void UKvHorrorSubsystem::PlaySwitchClick(const FVector& At)
 	if (USoundBase* Click = MakeProceduralSound(11))
 	{
 		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Click, At, 0.75f, 1.f);
+	}
+}
+
+void UKvHorrorSubsystem::PlayPaperRustle(const FVector& At)
+{
+	if (!GetWorld()) return;
+	if (USoundBase* Rustle = MakeProceduralSound(13))
+	{
+		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Rustle, At, 0.5f, FMath::FRandRange(0.96f, 1.05f));
 	}
 }
 
