@@ -46,6 +46,7 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 	case 11: Duration = 0.16f; break; // щелчок выключателя
 	case 12: Duration = 2.20f; break; // «вздох дома»: свет умирает
 	case 13: Duration = 0.55f; break; // шелест бумаги (записка)
+	case 14: Duration = 0.18f; break; // журнал: короткий шорох панели
 	default: break;
 	}
 
@@ -194,6 +195,19 @@ USoundBase* UKvHorrorSubsystem::MakeProceduralSound(int32 Kind)
 				const float Click = Rnd.FRandRange(-1.f, 1.f);
 				const float Body = FMath::Sin(2.f * PI * 1400.f * T) * 0.5f;
 				Sample = (Click * 0.7f + Body) * Env;
+			}
+			break;
+
+		case 14: // ЖУРНАЛ: короткий тихий шорох.
+			// Панель записей раскрывалась в полной тишине — при том что
+			// всё остальное в игре звучит. Тон не «клик интерфейса»,
+			// а шорох листа: журнал рукописный, и звук должен быть
+			// из того же мира, а не из меню.
+			{
+				const float Env = FMath::Exp(-U * 5.5f) * FMath::Sin(PI * FMath::Min(1.f, U * 4.f));
+				const float Noise = Rnd.FRandRange(-1.f, 1.f);
+				const float Hi = FMath::Sin(2.f * PI * 2600.f * T) * 0.10f;
+				Sample = (Noise * 0.45f + Hi) * Env * 0.7f;
 			}
 			break;
 
@@ -586,6 +600,15 @@ void UKvHorrorSubsystem::PlayPaperRustle(const FVector& At)
 	if (USoundBase* Rustle = MakeProceduralSound(13))
 	{
 		UGameplayStatics::PlaySoundAtLocation(GetWorld(), Rustle, At, 0.5f, FMath::FRandRange(0.96f, 1.05f));
+	}
+}
+
+void UKvHorrorSubsystem::PlayJournalOpen()
+{
+	if (!GetWorld()) return;
+	if (USoundBase* S = MakeProceduralSound(14))
+	{
+		UGameplayStatics::PlaySound2D(GetWorld(), S, 0.35f);
 	}
 }
 
